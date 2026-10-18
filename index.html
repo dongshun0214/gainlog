@@ -644,11 +644,11 @@ function headerHtml(){
   if(state.detailCode){
     return '<header class="topbar"><button class="icon-btn" onclick="UI.closeDetail()">'+I.back+'</button>'+
       '<div class="brand-text" style="align-items:center;"><span style="font-size:11px;color:var(--muted);">明細</span></div>'+
-      '<button class="icon-btn" onclick="UI.openSettingsSheet()">'+I.settings+'</button></header>';
+      '<button class="icon-btn" onclick="UI.openSettingsSheet()">'+I.cloud+'</button></header>';
   }
   return '<header class="topbar">'+
     '<div class="brand">'+brandLogo+'<div class="brand-text"><b>GainLog</b></div></div>'+
-    '<div class="header-actions"><button class="icon-btn" onclick="UI.openSettingsSheet()">'+I.settings+'</button></div>'+
+    '<div class="header-actions"><button class="icon-btn" onclick="UI.openSettingsSheet()">'+I.cloud+'</button></div>'+
     '</header>';
 }
 function tabbarHtml(){
@@ -1163,46 +1163,67 @@ function openSettingsSheet(){
   );
 }
 function openExportSheet(){
-  const json = JSON.stringify(DB, null, 2);
   openSheet(
     '<div class="sheet-head"><h3>匯出備份</h3><button class="icon-btn" onclick="UI.closeSheet()">'+I.close+'</button></div>'+
-    '<div class="hint" style="margin-top:0;">這個網頁版沒辦法直接存檔案，請複製下方內容，貼到備忘錄、雲端筆記或傳給自己，之後就能用「從備份匯入」還原。</div>'+
-    '<div class="field"><textarea id="exportText" readonly rows="8">'+esc(json)+'</textarea></div>'+
-    '<div class="sheet-actions"><button class="btn btn-primary btn-block" id="copyBtn">'+I.copy+' 複製全部內容</button></div>'
+    '<div class="hint" style="margin-top:0;">會下載一個備份檔案（.json），存到手機裡或你的雲端空間，之後可以用「從備份匯入」選擇這個檔案還原。</div>'+
+    '<div class="sheet-actions"><button class="btn btn-primary btn-block" onclick="UI.downloadBackup()">'+I.cloud+' 下載備份檔案</button></div>'
   );
-  document.getElementById('copyBtn').onclick = function(){
-    const ta = document.getElementById('exportText');
-    ta.select(); ta.setSelectionRange(0, 999999);
-    const done = ()=> toast('已複製，貼到你想保存的地方吧');
-    if(navigator.clipboard && navigator.clipboard.writeText){
-      navigator.clipboard.writeText(json).then(done).catch(()=>{ try{ document.execCommand('copy'); done(); }catch(e){ toast('複製失敗，請手動選取文字複製'); } });
-    } else {
-      try{ document.execCommand('copy'); done(); }catch(e){ toast('複製失敗，請手動選取文字複製'); }
+}
+async function downloadBackup(){
+  const json = JSON.stringify(DB, null, 2);
+  const filename = 'gainlog-backup-' + todayStr() + '.json';
+  // when running inside a Claude-hosted artifact preview, use its downloads capability
+  try{
+    if(window.claude && typeof window.claude.use === 'function'){
+      const downloads = await window.claude.use('downloads');
+      if(downloads){
+        await downloads.save({filename, data: json});
+        toast('已下載備份檔案');
+        return;
+      }
     }
-  };
+  }catch(e){ /* fall through to the normal browser download below */ }
+  // normal browser (e.g. the GitHub Pages deployment) — plain blob download
+  const blob = new Blob([json], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(()=> URL.revokeObjectURL(url), 2000);
+  toast('已開始下載備份檔案');
 }
 function openImportSheet(){
   openSheet(
     '<div class="sheet-head"><h3>從備份匯入</h3><button class="icon-btn" onclick="UI.closeSheet()">'+I.close+'</button></div>'+
-    '<div class="hint" style="margin-top:0;">貼上之前匯出的備份內容。匯入後會覆蓋目前手機上的所有資料，請先確認。</div>'+
-    '<div class="field"><textarea id="importText" rows="8" placeholder="貼上備份的 JSON 內容..."></textarea></div>'+
-    '<div class="sheet-actions"><button class="btn" onclick="UI.closeSheet()">取消</button><button class="btn btn-primary" onclick="UI.submitImport()">匯入並覆蓋</button></div>'
+    '<div class="hint" style="margin-top:0;">選擇之前下載的備份檔案（.json）。匯入後會覆蓋目前手機上的所有資料，請先確認。</div>'+
+    '<input type="file" id="importFile" accept="application/json,.json" style="display:none;" onchange="UI.handleImportFile(this.files[0])">'+
+    '<div class="sheet-actions" style="flex-direction:column;gap:10px;">'+
+      '<button class="btn btn-primary btn-block" onclick="document.getElementById(\'importFile\').click()">選擇備份檔案</button>'+
+      '<button class="btn btn-block" onclick="UI.closeSheet()">取消</button>'+
+    '</div>'
   );
 }
-function submitImport(){
-  const raw = document.getElementById('importText').value.trim();
-  if(!raw){ toast('請先貼上備份內容'); return; }
-  try{
-    const data = JSON.parse(raw);
-    if(!data || !Array.isArray(data.symbols)) throw new Error('format');
-    data.demo = false;
-    if(!data.seq) data.seq = 1;
-    if(!data.market) data.market = {};
-    if(!data.exdiv) data.exdiv = [];
-    if(!data.dividends) data.dividends = [];
-    if(!data.splits) data.splits = [];
-    DB = data; save(); closeSheet(); toast('匯入成功'); go('home');
-  }catch(e){ toast('格式錯誤，請確認貼上的是完整備份內容'); }
+function handleImportFile(file){
+  if(!file){ return; }
+  const reader = new FileReader();
+  reader.onload = function(e){
+    try{
+      const data = JSON.parse(e.target.result);
+      if(!data || !Array.isArray(data.symbols)) throw new Error('format');
+      data.demo = false;
+      if(!data.seq) data.seq = 1;
+      if(!data.market) data.market = {};
+      if(!data.exdiv) data.exdiv = [];
+      if(!data.dividends) data.dividends = [];
+      if(!data.splits) data.splits = [];
+      DB = data; save(); closeSheet(); toast('匯入成功'); go('home');
+    }catch(err){ toast('格式錯誤，請確認選擇的是正確的備份檔案'); }
+  };
+  reader.onerror = function(){ toast('讀取檔案失敗，請再試一次'); };
+  reader.readAsText(file);
 }
 function confirmResetAll(){
   confirmSheet('將清除這支手機上所有的投資紀錄，且無法復原。建議先匯出備份。', function(){
@@ -1266,7 +1287,7 @@ window.UI = {
   openExdivSheet, submitExdiv,
   openSplitSheet, submitSplit,
   openMarketManageSheet, toggleMarketEnabled, setMarketPrice,
-  openSettingsSheet, openExportSheet, openImportSheet, submitImport,
+  openSettingsSheet, openExportSheet, downloadBackup, openImportSheet, handleImportFile,
   confirmResetAll, clearDemo,
   confirmDeleteSymbol, confirmDeleteTx, confirmDeleteDiv, confirmDeleteExdiv, confirmDeleteSplit,
   closeSheet, render,
