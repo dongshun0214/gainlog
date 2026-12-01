@@ -694,7 +694,7 @@ function pageNeeds(){
   }
   if(state.tab==='market'){
     DB.symbols.forEach(s=>{
-      if(DB.market[s.code] && DB.market[s.code].enabled){
+      if(marketOn(s.code)){
         need.prices.push(s.code);
         if(s.type==='etf') need.divs.push(s.code);
       }
@@ -734,6 +734,12 @@ function rowOnOrBefore(code, dateStr){
   const rows = pricesFor(code); if(!rows) return null;
   for(let i=rows.length-1;i>=0;i--){ if(rows[i][0] <= dateStr) return rows[i]; }
   return null;
+}
+// 有持股就自動計入市值，除非使用者手動關掉（off）；0 股一律不計
+function marketOn(code){
+  const m = DB.market[code];
+  if(m && m.off) return false;
+  return computeTimeline(code).qty > 0;
 }
 function marketPrice(code, asOf){
   const r = rowOnOrBefore(code, asOf || '9999-12-31');
@@ -1177,7 +1183,7 @@ function marketTypeBar(){
 }
 function renderMarket(){
   const marketType = state.marketType || 'all';
-  const enabledAll = DB.symbols.filter(s=> DB.market[s.code] && DB.market[s.code].enabled);
+  const enabledAll = DB.symbols.filter(s=> marketOn(s.code));
   let html = '<div class="section-title">市值總覽<span class="tag">收盤價自動更新</span></div>';
 
   if(enabledAll.length===0){
@@ -1549,25 +1555,28 @@ function submitSplit(code){
 }
 
 function openMarketManageSheet(){
-  const items = DB.symbols.map(s=>{
+  const ordered = DB.symbols.map((x,i)=>({x,i,z:computeTimeline(x.code).qty===0})).sort((a,b)=>(a.z-b.z)||(a.i-b.i)).map(o=>o.x);
+  const items = ordered.map(s=>{
     const m = DB.market[s.code] || {enabled:false, price:'', updatedAt:''};
+    const zero = computeTimeline(s.code).qty===0;
     return '<div class="card" style="margin-bottom:10px;">'+
       '<div class="switch-row" style="padding:0 0 10px;">'+
-        '<div><div class="t">'+esc(s.name)+'</div><div class="d">'+esc(s.code)+'</div></div>'+
-        '<label class="switch"><input type="checkbox" '+(m.enabled?'checked':'')+' onchange="UI.toggleMarketEnabled(\''+s.code+'\', this.checked)"><div class="track"></div><div class="thumb"></div></label>'+
+        '<div><div class="t">'+esc(s.name)+'</div><div class="d">'+esc(s.code)+(zero?' · 0 股，不計入市值':'')+'</div></div>'+
+        '<label class="switch"'+(zero?' style="opacity:.45;pointer-events:none;"':'')+'><input type="checkbox" '+(marketOn(s.code)?'checked':'')+(zero?' disabled':'')+' onchange="UI.toggleMarketEnabled(\''+s.code+'\', this.checked)"><div class="track"></div><div class="thumb"></div></label>'+
       '</div>'+
       '<div class="field" style="margin-bottom:0;"><label>備用股價（自動抓不到時才用，可不填）</label><input type="number" step="0.01" value="'+(m.price||'')+'" placeholder="0.00" onchange="UI.setMarketPrice(\''+s.code+'\', this.value)"></div>'+
       '</div>';
   }).join('');
   openSheet(
     '<div class="sheet-head"><h3>管理市值標的</h3><button class="icon-btn" onclick="UI.closeSheet()">'+I.close+'</button></div>'+
-    '<div class="hint" style="margin-top:0;">開啟開關就會計入市值總覽，收盤價會自動抓取。備用股價只在自動抓不到資料時才會用到。</div>'+
+    '<div class="hint" style="margin-top:0;">有持股的標的會自動計入市值總覽，收盤價自動抓取；不想算的可以手動關掉。0 股的標的不能啟用。備用股價只在自動抓不到資料時才會用到。</div>'+
     (items || emptyState('還沒有任何標的','先到個股或存股新增標的。', I.inbox)) +
     '<div class="sheet-actions" style="margin-top:4px;"><button class="btn btn-primary btn-block" onclick="UI.closeSheet();UI.render()">完成</button></div>'
   );
 }
 function toggleMarketEnabled(code, checked){
-  if(!DB.market[code]) DB.market[code] = {enabled:false, price:0, updatedAt:''};
+  if(!DB.market[code]) DB.market[code] = {enabled:true, price:0, updatedAt:''};
+  DB.market[code].off = !checked;
   DB.market[code].enabled = checked;
   save();
 }
