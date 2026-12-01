@@ -1007,7 +1007,8 @@ function renderSymbolList(type){
   if(list.length===0){
     html += emptyState('還沒有'+label+'紀錄', '點右下角的＋新增一檔標的，開始記錄買進賣出。', type==='stock'?I.stock:I.etf);
   } else {
-    html += '<div class="sym-list">' + list.map(renderSymRow).join('') + '</div>';
+    const shown = type==='stock' ? list.map((x,i)=>({x,i,z:computeTimeline(x.code).qty===0})).sort((a,b)=> (a.z-b.z)||(a.i-b.i)).map(o=>o.x) : list;
+    html += '<div class="sym-list">' + shown.map(renderSymRow).join('') + '</div>';
   }
   return html;
 }
@@ -1231,7 +1232,7 @@ function renderMarket(){
     const pct = r.cost>0 ? ret/r.cost*100 : 0;
     html += '<div class="sym-item type-'+r.sym.type+'" onclick="UI.openDetail(\''+r.sym.code+'\')">'+
       '<div class="sym-avatar">'+esc(r.sym.code.slice(0,4))+'</div>'+
-      '<div class="sym-main"><div class="name">'+esc(r.sym.name)+'</div><div class="code">成本 '+fmtNum(r.cost)+' · 市值 '+(r.priced?fmtNum(r.value):'—')+'</div></div>'+
+      '<div class="sym-main"><div class="name">'+esc(r.sym.name)+'</div><div class="code">成本 '+fmtNum(r.cost)+'</div><div class="code">市值 '+(r.priced?fmtNum(r.value):'—')+'</div></div>'+
       '<div class="sym-right"><div class="v num '+(r.priced?plCls(ret):'')+'">'+(r.priced ? (pct>=0?'+':'')+fmtNum(pct,1)+'%' : '—')+'</div><div class="l">'+r.note+'</div></div>'+
       '<div class="chev">'+I.chev+'</div></div>';
   });
@@ -1381,22 +1382,27 @@ function renderTrendSection(sym){
       '<div><b class="num">'+fmtNum(last[5]/1000,0)+'</b><span>成交量(張)</span></div>'+
     '</div></div>';
 
-  // 2. 近一個月每日走勢（沒有盤中資料，用近 22 個交易日的收盤線 + 每日高低區間）
-  const mrows = rows.slice(-22);
-  const mclose = mrows.map(r=>r[4]);
+  // 2. 最新交易日走勢（FinMind 只有日資料，沒有盤中分時；用開高低收畫出當天的區間）
+  const dc = last[4]>last[1] ? 'var(--gain)' : (last[4]<last[1] ? 'var(--decline)' : 'var(--muted)');
+  const lo = last[3], hi = last[2], span = (hi-lo)||1;
+  const X = v=> 20+(v-lo)/span*280;
+  const pc = prev ? prev[4] : null;
   html += '<div class="card" style="margin-bottom:14px;">'+
-    '<div class="card-title">近一個月走勢<small>淺藍色帶 = 每日最高最低 · 可點選或滑動查看</small></div>'+
-    lineChart('c-month-'+code, {
-      dates: mrows.map(r=>r[0]), h:170,
-      series:[{vals:mclose, color:'var(--accent-strong)', w:2}],
-      band:{lo:mrows.map(r=>r[3]), hi:mrows.map(r=>r[2])},
-      read:i=>{
-        const r = mrows[i], pv = i>0 ? mrows[i-1][4] : (rows.length>mrows.length ? rows[rows.length-mrows.length-1][4] : null);
-        const d = pv!=null ? r[4]-pv : null;
-        return '<b class="num" style="color:var(--fg);">'+fmtDate(r[0])+'</b>　收 <b class="num" style="color:var(--fg);">'+fmtNum(r[4],2)+'</b>　高 '+fmtNum(r[2],2)+'　低 '+fmtNum(r[3],2)+
-          (d!=null ? '　<span class="num '+plCls(d)+'">'+(d>0?'+':'')+fmtNum(d,2)+'</span>' : '');
-      }
-    })+'</div>';
+    '<div class="card-title">當天走勢<small>'+fmtDate(last[0])+' · 日資料，非盤中分時</small></div>'+
+    '<svg viewBox="0 0 320 96" width="100%" style="display:block;">'+
+      '<rect x="20" y="36" width="280" height="10" rx="5" fill="var(--accent-soft)"/>'+
+      '<line x1="'+X(Math.min(last[1],last[4]))+'" x2="'+X(Math.max(last[1],last[4]))+'" y1="41" y2="41" stroke="'+dc+'" stroke-width="10" stroke-linecap="round"/>'+
+      (pc!=null && pc>=lo && pc<=hi ? '<line x1="'+X(pc)+'" x2="'+X(pc)+'" y1="28" y2="54" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="3 3"/>' : '')+
+      '<circle cx="'+X(last[1])+'" cy="41" r="5" fill="var(--surface)" stroke="'+dc+'" stroke-width="2.5"/>'+
+      '<circle cx="'+X(last[4])+'" cy="41" r="6" fill="'+dc+'"/>'+
+      '<text x="20" y="76" font-size="12" fill="var(--muted)">最低 '+fmtNum(lo,2)+'</text>'+
+      '<text x="300" y="76" font-size="12" fill="var(--muted)" text-anchor="end">最高 '+fmtNum(hi,2)+'</text>'+
+    '</svg>'+
+    '<div class="mini-row" style="margin-top:6px;">'+
+      '<div><b class="num">'+fmtNum(last[1],2)+'</b><span>○ 開盤</span></div>'+
+      '<div><b class="num '+cls+'">'+fmtNum(last[4],2)+'</b><span>● 收盤</span></div>'+
+      '<div><b class="num">'+(pc!=null?fmtNum(pc,2):'—')+'</b><span>┆ 昨收</span></div>'+
+    '</div></div>';
 
   // 3. MA 均線
   const closes = rows.map(r=>r[4]);
