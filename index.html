@@ -1,13 +1,4 @@
-<!DOCTYPE html>
-<html lang="zh-Hant">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="GainLog">
-<meta name="theme-color" content="#3E9BE0">
-<title>GainLog</title>
+<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="GainLog"><meta name="theme-color" content="#3E9BE0"><title>GainLog</title>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -333,9 +324,51 @@ table.pl-table tr:last-child td{ border-bottom:none; }
 .demo-banner button{ flex:none; }
 
 .market-empty-art{ width:120px; height:120px; margin:0 auto 6px; }
-</style>
-</head>
-<body>
+
+/* ---------- zero-share stock cards ---------- */
+.sym-item.zero{ background:var(--accent-soft); border-color:color-mix(in srgb, var(--accent) 22%, var(--border)); }
+.sym-item.zero .sym-avatar{ background:var(--surface); }
+
+/* ---------- accordion cards (dividends / ex-dividend pages) ---------- */
+.acc{ background:var(--surface); border:1px solid var(--border); border-radius:14px; box-shadow:var(--shadow); overflow:hidden; }
+.acc-head{ display:flex; align-items:center; gap:10px; padding:11px 13px; cursor:pointer; }
+.acc-head .dot{ width:8px; height:8px; border-radius:50%; flex:none; background:var(--gold); }
+.acc-chev{ color:var(--faint); flex:none; transition:transform .15s ease; display:flex; }
+.acc-chev svg{ width:16px; height:16px; }
+.acc.open .acc-chev{ transform:rotate(90deg); }
+.acc-body{ border-top:1px solid var(--border); padding:4px 13px 10px; }
+.acc-row{ display:flex; align-items:center; gap:8px; padding:9px 0; border-bottom:1px solid var(--border); }
+.acc-row:last-child{ border-bottom:none; }
+.acc-row .mid{ flex:1; min-width:0; }
+.acc-row .t1{ font-size:13px; font-weight:600; }
+.acc-row .t2{ font-size:11px; color:var(--muted); margin-top:1px; }
+.chip{ display:inline-block; font-size:10px; font-weight:700; padding:1px 7px; border-radius:999px; background:var(--accent-soft); color:var(--accent-strong); margin-left:6px; vertical-align:middle; }
+.chip.warn{ background:var(--gold-soft); color:var(--gold); }
+.acc-table{ width:100%; border-collapse:collapse; font-size:12.5px; margin-top:4px; }
+.acc-table th{ text-align:right; font-size:10.5px; color:var(--muted); font-weight:600; padding:6px 2px; border-bottom:1px solid var(--border); white-space:nowrap; }
+.acc-table th:first-child, .acc-table td:first-child{ text-align:left; }
+.acc-table td{ text-align:right; padding:8px 2px; border-bottom:1px solid var(--border); white-space:nowrap; }
+.acc-table tr:last-child td{ border-bottom:none; }
+
+/* ---------- API status + charts ---------- */
+.api-note{ display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:12px; color:var(--muted); background:var(--surface-alt); border-radius:12px; padding:9px 12px; margin:0 0 12px; line-height:1.5; }
+.api-note.err{ background:var(--loss-soft); color:var(--loss); }
+.api-note .btn{ flex:none; }
+.api-test{ font-size:12px; line-height:1.7; color:var(--muted); margin-top:10px; word-break:break-all; }
+.price-big{ font-size:30px; font-weight:700; line-height:1.1; }
+.price-sub{ font-size:13px; font-weight:600; margin-top:4px; }
+.mini-row{ display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-top:12px; }
+.mini-row div{ background:var(--surface-alt); border-radius:10px; padding:7px 4px; text-align:center; }
+.mini-row b{ display:block; font-size:12.5px; }
+.mini-row span{ font-size:10px; color:var(--muted); }
+.chart{ width:100%; height:auto; display:block; touch-action:pan-y; }
+.chart text{ font-family:'Poppins',sans-serif; font-size:9.5px; fill:var(--faint); }
+.ro{ font-size:12px; color:var(--muted); min-height:36px; margin-top:6px; line-height:1.55; }
+.legend{ display:flex; flex-wrap:wrap; gap:4px 12px; font-size:11px; color:var(--muted); margin:8px 0 4px; }
+.sw{ display:inline-block; width:10px; height:3px; border-radius:2px; margin-right:4px; vertical-align:middle; }
+.card-title{ font-size:13px; font-weight:700; margin-bottom:10px; display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.card-title small{ font-weight:500; color:var(--faint); font-size:11px; }
+</style></head><body>
 <div id="app"></div>
 
 <div class="overlay" id="overlay"><div class="sheet" id="sheet"></div></div>
@@ -373,7 +406,7 @@ const STORE_KEY = 'skyledger_v1';
 let DB = null;
 
 function freshDB(){
-  return { symbols: [], transactions: [], dividends: [], exdiv: [], splits: [], market: {}, seq: 1, demo: false };
+  return { symbols: [], transactions: [], dividends: [], exdiv: [], splits: [], market: {}, divOverrides: {}, seq: 1, demo: false };
 }
 function demoDB(){
   const db = freshDB();
@@ -413,6 +446,7 @@ function load(){
       if(!DB.exdiv) DB.exdiv=[];
       if(!DB.dividends) DB.dividends=[];
       if(!DB.splits) DB.splits=[];
+      if(!DB.divOverrides) DB.divOverrides={};
       return;
     }
   }catch(e){}
@@ -461,7 +495,7 @@ function computeTimeline(code, asOfDate){
   return { qty, avgCost, realized };
 }
 function holdingCost(code){ const t = computeTimeline(code); return t.qty*t.avgCost; }
-function dividendTotal(code){ return divForCode(code).reduce((s,d)=>s+Number(d.amount||0),0); }
+function dividendTotal(code){ return dividendRecords(code).reduce((s,d)=>s+d.amount,0); }
 
 function symbolRealizedTotal(code){ return computeTimeline(code).realized.reduce((a,r)=>a+r.amount,0); }
 
@@ -475,7 +509,7 @@ function matchesPeriod(dateStr, pf){
 }
 function realizedInPeriod(code){ return computeTimeline(code).realized.filter(r=>matchesPeriod(r.date)).reduce((s,r)=>s+r.amount,0); }
 function buyCostInPeriod(code){ return txForCode(code).filter(t=>t.type==='buy' && matchesPeriod(t.date)).reduce((s,t)=>s+t.price*t.qty,0); }
-function dividendInPeriod(code){ return divForCode(code).filter(d=>matchesPeriod(d.date)).reduce((s,d)=>s+Number(d.amount||0),0); }
+function dividendInPeriod(code){ return dividendRecords(code).filter(d=>matchesPeriod(d.date)).reduce((s,d)=>s+d.amount,0); }
 function allStockRealizedInPeriod(){
   let sum=0; DB.symbols.filter(s=>s.type==='stock').forEach(s=>{ sum += realizedInPeriod(s.code); }); return sum;
 }
@@ -489,6 +523,7 @@ function availableYears(){
   const ys = new Set([String(new Date().getFullYear())]);
   DB.transactions.forEach(t=>ys.add(t.date.slice(0,4)));
   DB.dividends.forEach(d=>ys.add(d.date.slice(0,4)));
+  DB.symbols.filter(s=>s.type==='etf').forEach(s=>{ autoDividends(s.code).forEach(d=>ys.add(d.date.slice(0,4))); });
   DB.splits.forEach(s=>ys.add(s.date.slice(0,4)));
   return Array.from(ys).sort().reverse();
 }
@@ -554,10 +589,226 @@ function todayStr(){
 }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
+/* ===================== STOCK DATA (FinMind, daily, not real-time) ===================== */
+const FM_BASE = 'https://api.finmindtrade.com/api/v4/data';
+const CACHE_KEY = 'gainlog_cache_v1';   // separate from DB: never part of backups
+const TOKEN_KEY = 'gainlog_fm_token';
+const PRICE_TTL = 60*60*1000;           // refetch prices after 1 hour
+const DIV_TTL = 6*60*60*1000;           // refetch dividend announcements after 6 hours
+let CACHE = {prices:{}, div:{}};
+const API = {inflight:{}, failed:{}, errors:{}, chain:Promise.resolve()};
+
+function loadCache(){
+  try{ const raw = localStorage.getItem(CACHE_KEY); if(raw){ const c = JSON.parse(raw); if(c && c.prices && c.div) CACHE = c; } }catch(e){}
+}
+function saveCache(){ try{ localStorage.setItem(CACHE_KEY, JSON.stringify(CACHE)); }catch(e){} }
+function getToken(){ try{ return localStorage.getItem(TOKEN_KEY) || ''; }catch(e){ return ''; } }
+function setToken(v){ try{ if(v) localStorage.setItem(TOKEN_KEY, v); else localStorage.removeItem(TOKEN_KEY); }catch(e){} }
+function addDays(dateStr, n){ const d = new Date(dateStr+'T00:00:00Z'); d.setUTCDate(d.getUTCDate()+n); return d.toISOString().slice(0,10); }
+function isDate(s){ return typeof s==='string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && s!=='0000-00-00'; }
+function num(v){ const n = Number(v); return isFinite(n) ? n : 0; }
+function fmtDateShort(s){ return s ? s.slice(2).replace(/-/g,'/') : ''; }
+function findKey(row, re){ const ks = Object.keys(row||{}); for(let i=0;i<ks.length;i++){ if(re.test(ks[i])) return ks[i]; } return null; }
+
+async function fmGet(dataset, code, startDate){
+  let url = FM_BASE+'?dataset='+dataset+'&data_id='+encodeURIComponent(code)+'&start_date='+startDate;
+  const tk = getToken();
+  if(tk) url += '&token='+encodeURIComponent(tk);
+  let res;
+  try{ res = await fetch(url); }
+  catch(e){ const err = new Error('連不上 FinMind（可能沒有網路，或被瀏覽器的跨網域限制擋下）'); err.kind='network'; throw err; }
+  let j = null;
+  try{ j = await res.json(); }catch(e){}
+  if(res.status===402 || (j && j.status===402)){
+    const err = new Error('FinMind 的查詢次數用完了，請稍後再試，或到設定頁填入免費註冊的 token'); err.kind='quota'; throw err;
+  }
+  if(!res.ok || !j || (j.status && j.status!==200)){
+    const err = new Error('FinMind 回應異常（'+((j && j.status) || res.status)+'）'+((j && j.msg) ? '：'+j.msg : '')); err.kind='http'; throw err;
+  }
+  return Array.isArray(j.data) ? j.data : [];
+}
+function queue(fn){ const run = API.chain.then(fn); API.chain = run.catch(()=>{}); return run; }
+
+let rerenderTimer = null;
+function rerender(){
+  clearTimeout(rerenderTimer);
+  rerenderTimer = setTimeout(()=>{
+    const a = document.activeElement;
+    if(a && /INPUT|SELECT|TEXTAREA/.test(a.tagName) && document.getElementById('app').contains(a)) return;
+    render();
+  }, 60);
+}
+
+function ensurePrices(code, force){
+  const key = 'p:'+code;
+  if(API.inflight[key]) return API.inflight[key];
+  const c = CACHE.prices[code];
+  if(!force){
+    if(c && Date.now()-c.t < PRICE_TTL) return Promise.resolve();
+    if(API.failed[key] && Date.now()-API.failed[key] < 10*60*1000) return Promise.resolve();
+  }
+  const start = addDays(todayStr(), -1500);
+  const p = queue(async()=>{
+    const rows = await fmGet('TaiwanStockPrice', code, start);
+    const out = rows.filter(r=>isDate(r.date) && num(r.close)>0)
+      .map(r=>[r.date, num(r.open), num(r.max), num(r.min), num(r.close), num(r.Trading_Volume)]);
+    out.sort((a,b)=> a[0]<b[0] ? -1 : 1);
+    if(out.length===0){ const e = new Error('FinMind 查不到 '+code+' 的股價資料（代號是否正確？）'); e.kind='empty'; throw e; }
+    CACHE.prices[code] = {t:Date.now(), rows:out}; saveCache();
+    delete API.failed[key]; delete API.errors[key];
+  }).catch(e=>{ API.failed[key] = Date.now(); API.errors[key] = code+'：'+e.message; })
+    .then(()=>{ delete API.inflight[key]; rerender(); });
+  API.inflight[key] = p;
+  return p;
+}
+function ensureDividends(code, force){
+  const key = 'd:'+code;
+  if(API.inflight[key]) return API.inflight[key];
+  const c = CACHE.div[code];
+  if(!force){
+    if(c && Date.now()-c.t < DIV_TTL) return Promise.resolve();
+    if(API.failed[key] && Date.now()-API.failed[key] < 10*60*1000) return Promise.resolve();
+  }
+  const dates = txForCode(code).map(t=>t.date).sort();
+  const start = addDays(dates.length ? dates[0] : todayStr(), -400);
+  const soft = e=>{ if(e.kind==='quota' || e.kind==='network') throw e; return []; };
+  const p = queue(async()=>{
+    const policy = await fmGet('TaiwanStockDividend', code, start).catch(soft);
+    const result = await fmGet('TaiwanStockDividendResult', code, start).catch(soft);
+    CACHE.div[code] = {t:Date.now(), policy, result}; saveCache();
+    delete API.failed[key]; delete API.errors[key];
+  }).catch(e=>{ API.failed[key] = Date.now(); API.errors[key] = code+'：'+e.message; })
+    .then(()=>{ delete API.inflight[key]; rerender(); });
+  API.inflight[key] = p;
+  return p;
+}
+
+/* which data does the page on screen need? */
+function pageNeeds(){
+  const need = {prices:[], divs:[]};
+  const etfs = DB.symbols.filter(s=>s.type==='etf').map(s=>s.code);
+  if(state.detailCode){
+    if(state.detailSub==='trend') need.prices.push(state.detailCode);
+    return need;
+  }
+  if(state.tab==='market'){
+    DB.symbols.forEach(s=>{
+      if(DB.market[s.code] && DB.market[s.code].enabled){
+        need.prices.push(s.code);
+        if(s.type==='etf') need.divs.push(s.code);
+      }
+    });
+  } else if(state.tab==='home'){
+    need.divs = etfs;
+  } else if(state.tab==='etf' && (state.etfSub==='dividends' || state.etfSub==='exdiv')){
+    need.divs = etfs;
+    if(state.etfSub==='exdiv') need.prices = etfs;
+  }
+  return need;
+}
+function ensureForPage(){
+  const n = pageNeeds();
+  n.prices.forEach(c=>ensurePrices(c));
+  n.divs.forEach(c=>ensureDividends(c));
+}
+function refreshData(){
+  const n = pageNeeds();
+  API.failed = {}; API.errors = {};
+  n.prices.forEach(c=>ensurePrices(c, true));
+  n.divs.forEach(c=>ensureDividends(c, true));
+  toast('正在更新資料…');
+  render();
+}
+function retryApi(){ API.failed = {}; API.errors = {}; render(); }
+function apiNote(keys){
+  if(keys.some(k=>API.inflight[k])) return '<div class="api-note"><span>正在更新資料…</span></div>';
+  const errs = keys.map(k=>API.errors[k]).filter(Boolean);
+  if(errs.length) return '<div class="api-note err"><span>'+esc(errs[0])+'</span><button class="btn btn-sm" onclick="UI.retryApi()">重試</button></div>';
+  return '';
+}
+
+/* ---- price helpers: rows are [date, open, high, low, close, volume] ---- */
+function pricesFor(code){ const c = CACHE.prices[code]; return (c && c.rows && c.rows.length) ? c.rows : null; }
+function rowOnOrBefore(code, dateStr){
+  const rows = pricesFor(code); if(!rows) return null;
+  for(let i=rows.length-1;i>=0;i--){ if(rows[i][0] <= dateStr) return rows[i]; }
+  return null;
+}
+function marketPrice(code, asOf){
+  const r = rowOnOrBefore(code, asOf || '9999-12-31');
+  if(r) return {price:r[4], date:r[0], src:'api'};
+  const m = DB.market[code];
+  const p = m ? (Number(m.price)||0) : 0;
+  return {price:p, date:(m && m.updatedAt) || '', src: p>0 ? 'manual' : 'none'};
+}
+function calcMA(closes, n){
+  const out = new Array(closes.length).fill(null);
+  let sum = 0;
+  for(let i=0;i<closes.length;i++){
+    sum += closes[i];
+    if(i>=n) sum -= closes[i-n];
+    if(i>=n-1) out[i] = sum/n;
+  }
+  return out;
+}
+
+/* ---- ex-dividend events parsed from FinMind's two datasets ---- */
+function parseDivEvents(policy, result){
+  const map = {};
+  (result||[]).forEach(r=>{
+    if(!isDate(r.date)) return;
+    const e = map[r.date] || (map[r.date] = {exDate:r.date});
+    e.cashR = num(r.stock_and_cache_dividend);
+    e.beforePrice = num(r.before_price);
+  });
+  (policy||[]).forEach(r=>{
+    const kEx = findKey(r, /^cash.*ex.*date$/i);
+    const ex = kEx ? r[kEx] : '';
+    if(!isDate(ex)) return;
+    const kPay = findKey(r, /^cash.*pay.*date$/i);
+    let cash = 0;
+    Object.keys(r).forEach(k=>{ if(/^cash(earnings|statutory)/i.test(k)) cash += num(r[k]); });
+    const e = map[ex] || (map[ex] = {exDate:ex});
+    e.cashP = cash;
+    e.payDate = (kPay && isDate(r[kPay])) ? r[kPay] : '';
+  });
+  return Object.keys(map).map(k=>{
+    const e = map[k];
+    return {exDate:e.exDate, payDate:e.payDate||'', cash: (e.cashP>0 ? e.cashP : (e.cashR||0)), beforePrice:e.beforePrice||0};
+  }).filter(e=>e.cash>0).sort((a,b)=> a.exDate<b.exDate ? 1 : -1);
+}
+function divEvents(code){ const c = CACHE.div[code]; return c ? parseDivEvents(c.policy, c.result) : []; }
+function eventYield(code, ev){
+  if(ev.exDate > todayStr()) return null;               // yield only appears on/after the ex-dividend date
+  const r = rowOnOrBefore(code, addDays(ev.exDate, -1)); // last close before ex-date
+  const base = r ? r[4] : ev.beforePrice;
+  return base>0 ? ev.cash/base*100 : null;
+}
+
+/* ---- dividends actually owed to you: old manual records + auto-calculated ones ---- */
+function lastManualDivDate(code){ let m = ''; divForCode(code).forEach(d=>{ if(d.date>m) m=d.date; }); return m; }
+function autoDividends(code){
+  const today = todayStr(), last = lastManualDivDate(code), out = [];
+  divEvents(code).forEach(ev=>{
+    if(ev.exDate > today || ev.exDate <= last) return;   // not ex yet, or covered by your own old records
+    const qty = computeTimeline(code, addDays(ev.exDate, -1)).qty;
+    if(!(qty>0)) return;
+    const ov = DB.divOverrides ? DB.divOverrides[code+'|'+ev.exDate] : undefined;
+    const auto = qty*ev.cash;
+    out.push({id:'auto|'+code+'|'+ev.exDate, code, date:ev.exDate, amount:(ov!=null ? Number(ov) : auto),
+      autoAmount:auto, overridden:(ov!=null), kind:'auto', qty, perShare:ev.cash, payDate:ev.payDate});
+  });
+  return out;
+}
+function dividendRecords(code){
+  return divForCode(code).map(d=>({id:d.id, code, date:d.date, amount:Number(d.amount)||0, kind:'manual', note:d.note||''}))
+    .concat(autoDividends(code));
+}
+
 /* ===================== STATE / ROUTER ===================== */
 const state = {
   tab:'home', detailCode:null, etfSub:'list', detailSub:'tx', plGran:'month',
-  search:'', marketType:'all',
+  search:'', marketType:'all', openDiv:{}, openEx:{}, trendRange:'1y',
   pf: { mode:'all', year:String(new Date().getFullYear()), month: todayStr().slice(0,7) },
 };
 function setMarketType(v){ state.marketType = v; render(); }
@@ -638,6 +889,7 @@ function render(){
   app.innerHTML = headerHtml() + '<main id="main"></main>' + tabbarHtml() + fabHtml();
   document.getElementById('main').innerHTML = state.detailCode ? renderDetail(state.detailCode) : renderTab();
   if(!state.detailCode && state.tab==='stocks' && state.search){ filterSymList(state.search); }
+  ensureForPage();
 }
 
 function headerHtml(){
@@ -673,7 +925,11 @@ function fabHtml(){
 function renderTab(){
   if(state.tab==='home') return renderHome();
   if(state.tab==='stocks') return renderSymbolList('stock');
-  if(state.tab==='etf') return state.etfSub==='dividends' ? renderDividendSummary() : renderSymbolList('etf');
+  if(state.tab==='etf'){
+    if(state.etfSub==='dividends') return renderDividendSummary();
+    if(state.etfSub==='exdiv') return renderExdivPage();
+    return renderSymbolList('etf');
+  }
   if(state.tab==='market') return renderMarket();
   return '';
 }
@@ -729,7 +985,8 @@ function renderSymRow(sym){
   const metric = isEtf ? buyCostInPeriod(sym.code) : realizedInPeriod(sym.code);
   const metricLabel = isEtf ? '投入金額' : '損益';
   const cls = isEtf ? '' : plCls(metric);
-  return '<div class="sym-item type-'+sym.type+'" data-code="'+esc(sym.code)+'" data-name="'+esc(sym.name)+'" onclick="UI.openDetail(\''+sym.code+'\')">'+
+  const zero = (sym.type==='stock' && tl.qty===0);
+  return '<div class="sym-item type-'+sym.type+(zero?' zero':'')+'" data-code="'+esc(sym.code)+'" data-name="'+esc(sym.name)+'" onclick="UI.openDetail(\''+sym.code+'\')">'+
     '<div class="sym-avatar">'+esc(sym.code.slice(0,4))+'</div>'+
     '<div class="sym-main"><div class="name">'+esc(sym.name)+'</div><div class="code">'+esc(sym.code)+' · 持有 '+fmtNum(tl.qty)+' 股</div></div>'+
     '<div class="sym-right"><div class="v num '+cls+'">'+fmt(metric)+'</div><div class="l">'+metricLabel+'</div></div>'+
@@ -755,51 +1012,157 @@ function renderSymbolList(type){
   return html;
 }
 function etfSubtabsHtml(){
-  return '<div class="subtabs">'+
-    '<button class="subtab'+(state.etfSub==='list'?' active':'')+'" onclick="UI.setEtfSub(\'list\')">持股列表</button>'+
-    '<button class="subtab'+(state.etfSub==='dividends'?' active':'')+'" onclick="UI.setEtfSub(\'dividends\')">股息總表</button>'+
-    '</div>';
+  const t = (k, label)=> '<button class="subtab'+(state.etfSub===k?' active':'')+'" onclick="UI.setEtfSub(\''+k+'\')">'+label+'</button>';
+  return '<div class="subtabs">'+t('list','持股列表')+t('dividends','股息總表')+t('exdiv','除息日')+'</div>';
+}
+function accHead(kind, code, title, sub, right, open){
+  return '<div class="acc-head" onclick="UI.toggleCard(\''+kind+'\',\''+code+'\')">'+
+    '<div class="dot"></div>'+
+    '<div class="row-mid" style="flex:1;min-width:0;"><div class="t1" style="font-size:13.5px;font-weight:600;">'+esc(code)+' <span style="font-weight:500;color:var(--muted);">'+esc(title)+'</span></div><div class="t2" style="font-size:11.5px;color:var(--muted);margin-top:1px;">'+sub+'</div></div>'+
+    right+
+    '<div class="acc-chev">'+I.chev+'</div></div>';
+}
+function toggleCard(kind, code){
+  const m = kind==='div' ? state.openDiv : state.openEx;
+  m[code] = !m[code];
+  render();
 }
 
 function renderDividendSummary(){
   let html = etfSubtabsHtml();
   html += periodFilterBar();
-  const etfSymbols = DB.symbols.filter(s=>s.type==='etf');
-  const allDiv = DB.dividends.filter(d=> etfSymbols.some(s=>s.code===d.code));
-  const periodDiv = allDiv.filter(d=>matchesPeriod(d.date));
-  html += '<div class="total-strip"><div class="l">股息總額 · '+periodLabelShort()+'</div><div class="v num" style="color:var(--gold);">'+fmt(periodDiv.reduce((s,d)=>s+Number(d.amount),0))+'</div></div>';
+  const etfs = DB.symbols.filter(s=>s.type==='etf');
+  const recs = {};
+  etfs.forEach(s=>{ recs[s.code] = dividendRecords(s.code); });
+  const all = [].concat.apply([], etfs.map(s=>recs[s.code]));
+  const periodSum = all.filter(d=>matchesPeriod(d.date)).reduce((s,d)=>s+d.amount,0);
+  html += '<div class="total-strip"><div class="l">股息總額 · '+periodLabelShort()+'</div><div class="v num" style="color:var(--gold);">'+fmt(periodSum)+'</div></div>';
+  html += apiNote(etfs.map(s=>'d:'+s.code));
 
-  if(etfSymbols.length===0 || allDiv.length===0){
-    html += emptyState('還沒有股息紀錄', '進入某一檔存股的明細頁，在「除息日」分頁新增除息紀錄。', I.coin);
+  if(etfs.length===0 || all.length===0){
+    html += emptyState('還沒有股息紀錄', '買進存股標的後，系統會依你當時的持股與除息公告，自動算出股息。', I.coin);
     return html;
   }
 
-  // Year x Name matrix (full history, unaffected by the period filter above)
-  const years = Array.from(new Set(allDiv.map(d=>d.date.slice(0,4)))).sort().reverse();
-  const names = etfSymbols.filter(s=>DB.dividends.some(d=>d.code===s.code));
+  // Year x code matrix (full history, unaffected by the period filter above)
+  const years = Array.from(new Set(all.map(d=>d.date.slice(0,4)))).sort().reverse();
+  const names = etfs.filter(s=>recs[s.code].length>0);
   html += '<div class="section-title">年度 × 標的 股息總表<span class="tag">歷年全覽</span></div>';
   html += '<div class="table-wrap"><table class="pl-table"><thead><tr><th>年度</th>'+
-    names.map(n=>'<th style="text-align:right;">'+esc(n.name)+'</th>').join('')+
+    names.map(n=>'<th style="text-align:right;">'+esc(n.code)+'</th>').join('')+
     '<th style="text-align:right;">小計</th></tr></thead><tbody>';
   years.forEach(y=>{
-    let rowTotal=0;
+    let rowTotal = 0;
     html += '<tr><td class="num">'+y+'</td>';
     names.forEach(n=>{
-      const sum = allDiv.filter(d=>d.code===n.code && d.date.slice(0,4)===y).reduce((s,d)=>s+Number(d.amount),0);
+      const sum = recs[n.code].filter(d=>d.date.slice(0,4)===y).reduce((s,d)=>s+d.amount,0);
       rowTotal += sum;
-      html += '<td class="num" style="text-align:right;">'+(sum? fmtNum(sum): '—')+'</td>';
+      html += '<td class="num" style="text-align:right;">'+(sum ? fmtNum(sum) : '—')+'</td>';
     });
     html += '<td class="num" style="text-align:right;font-weight:700;">'+fmtNum(rowTotal)+'</td></tr>';
   });
   html += '</tbody></table></div>';
 
-  html += '<div class="section-title">各標的累計股息<span class="tag">'+periodLabelShort()+'</span></div><div class="row-list">';
+  html += '<div class="section-title">各標的累積股息<span class="tag">'+periodLabelShort()+' · 點開看明細</span></div><div class="row-list">';
   names.forEach(n=>{
-    const sum = dividendInPeriod(n.code);
-    html += '<div class="row-item"><div class="dot dot-div"></div><div class="row-mid"><div class="t1">'+esc(n.name)+'</div><div class="t2">'+esc(n.code)+'</div></div><div class="row-amt num" style="color:var(--gold);">'+fmt(sum)+'</div></div>';
+    const list = recs[n.code].filter(d=>matchesPeriod(d.date)).sort((a,b)=> a.date<b.date ? 1 : -1);
+    const sum = list.reduce((s,d)=>s+d.amount,0);
+    const open = !!state.openDiv[n.code];
+    html += '<div class="acc'+(open?' open':'')+'">'+
+      accHead('div', n.code, n.name, '共 '+list.length+' 筆', '<div class="row-amt num" style="color:var(--gold);">'+fmt(sum)+'</div>', open);
+    if(open){
+      html += '<div class="acc-body">';
+      if(list.length===0) html += '<div style="font-size:12px;color:var(--muted);padding:10px 0;">這段期間沒有股息紀錄。</div>';
+      list.forEach(d=>{
+        if(d.kind==='auto'){
+          html += '<div class="acc-row"><div class="mid"><div class="t1">'+fmtDate(d.date)+'<span class="chip">自動</span>'+(d.overridden?'<span class="chip warn">已修正</span>':'')+'</div>'+
+            '<div class="t2">持股 '+fmtNum(d.qty)+' 股 × 每股 '+fmtNum(d.perShare,4).replace(/0+$/,'').replace(/\.$/,'')+(d.overridden?' · 系統算出 '+fmt(d.autoAmount):'')+'</div></div>'+
+            '<div class="row-amt num" style="color:var(--gold);">'+fmt(d.amount)+'</div>'+
+            '<button class="row-del" onclick="UI.openDivEdit(\''+d.code+'\',\''+d.date+'\')">'+I.pencil+'</button></div>';
+        } else {
+          html += '<div class="acc-row"><div class="mid"><div class="t1">'+fmtDate(d.date)+'<span class="chip">手動</span></div>'+
+            '<div class="t2">'+(d.note?esc(d.note):'你自己記錄的實領金額')+'</div></div>'+
+            '<div class="row-amt num" style="color:var(--gold);">'+fmt(d.amount)+'</div>'+
+            '<button class="row-del" onclick="UI.confirmDeleteDiv(\''+d.id+'\')">'+I.trash+'</button></div>';
+        }
+      });
+      html += '</div>';
+    }
+    html += '</div>';
+  });
+  html += '</div>';
+  html += '<div class="hint" style="margin-top:12px;">股息記在除息日當天，金額 = 除息前一天收盤時的持股 × 每股現金股利。你原本手動記錄的最後一筆之前的除息，不會重複計算。實際入帳金額不同的話，點筆形圖示修正。</div>';
+  return html;
+}
+
+function renderExdivPage(){
+  let html = etfSubtabsHtml();
+  const etfs = DB.symbols.filter(s=>s.type==='etf');
+  html += '<div class="hint" style="margin-top:0;">除息日、實際入帳日、現金股利在公告後就會更新；殖利率要到除息日當天才算出（現金股利 ÷ 除息日前一天收盤價）。</div>';
+  html += apiNote([].concat(etfs.map(s=>'d:'+s.code), etfs.map(s=>'p:'+s.code)));
+  if(etfs.length===0){
+    html += emptyState('還沒有存股標的', '到「持股列表」新增存股標的後，這裡會自動顯示除息資料。', I.etf);
+    return html;
+  }
+  const today = todayStr();
+  html += '<div class="row-list">';
+  etfs.forEach(s=>{
+    const evs = divEvents(s.code);
+    const have = {}; evs.forEach(e=>{ have[e.exDate] = true; });
+    const legacy = exdivForCode(s.code).filter(d=>!have[d.date]);
+    const rows = evs.map(e=>({exDate:e.exDate, payDate:e.payDate, cash:e.cash, y:eventYield(s.code, e), future:e.exDate>today, legacyId:null}))
+      .concat(legacy.map(d=>({exDate:d.date, payDate:'', cash:Number(d.amount)||0, y:(Number(d.price)>0 ? Number(d.amount)/Number(d.price)*100 : null), future:false, legacyId:d.id})))
+      .sort((a,b)=> a.exDate<b.exDate ? 1 : -1);
+    const upcoming = rows.filter(r=>r.future).sort((a,b)=> a.exDate<b.exDate ? -1 : 1)[0];
+    const latest = rows.filter(r=>!r.future && r.y!=null)[0];
+    const sub = upcoming ? ('下次除息 '+fmtDate(upcoming.exDate)+'，每股 '+fmtNum(upcoming.cash,2)) : (rows.length ? '共 '+rows.length+' 筆除息紀錄' : '尚無除息資料');
+    const right = latest ? '<div class="row-amt num" style="font-size:12.5px;">'+fmtNum(latest.y,2)+'%<div style="font-size:10px;color:var(--faint);font-weight:500;">最近殖利率</div></div>' : '';
+    const open = !!state.openEx[s.code];
+    html += '<div class="acc'+(open?' open':'')+'">'+accHead('ex', s.code, s.name, sub, right, open);
+    if(open){
+      html += '<div class="acc-body">';
+      if(rows.length===0){
+        html += '<div style="font-size:12px;color:var(--muted);padding:10px 0;">FinMind 目前沒有這檔的除息資料。</div>';
+      } else {
+        html += '<table class="acc-table"><thead><tr><th>除息日</th><th>實際入帳日</th><th>現金股利</th><th>殖利率</th><th></th></tr></thead><tbody>'+
+          rows.map(r=>
+            '<tr><td class="num">'+fmtDateShort(r.exDate)+(r.future?'<span class="chip warn">預計</span>':'')+'</td>'+
+            '<td class="num">'+(r.payDate?fmtDateShort(r.payDate):'—')+'</td>'+
+            '<td class="num" style="color:var(--gold);">'+fmtNum(r.cash,2)+'</td>'+
+            '<td class="num" style="font-weight:700;">'+(r.y==null?'—':fmtNum(r.y,2)+'%')+'</td>'+
+            '<td>'+(r.legacyId?'<button class="row-del" onclick="UI.confirmDeleteExdiv(\''+r.legacyId+'\')">'+I.trash+'</button>':'')+'</td></tr>'
+          ).join('')+'</tbody></table>';
+      }
+      html += '</div>';
+    }
+    html += '</div>';
   });
   html += '</div>';
   return html;
+}
+
+function openDivEdit(code, exDate){
+  const rec = autoDividends(code).find(r=>r.date===exDate);
+  if(!rec){ toast('找不到這筆股息'); return; }
+  openSheet(
+    '<div class="sheet-head"><h3>修正股息金額</h3><button class="icon-btn" onclick="UI.closeSheet()">'+I.close+'</button></div>'+
+    '<div class="hint" style="margin-top:0;">'+fmtDate(exDate)+' 除息：持股 '+fmtNum(rec.qty)+' 股 × 每股 '+fmtNum(rec.perShare,4).replace(/0+$/,'').replace(/\.$/,'')+' = 系統算出 '+fmt(rec.autoAmount)+'。實際入帳金額不同（例如扣掉補充保費）的話，改成你實領的金額。</div>'+
+    '<div class="field"><label>實領金額（NT$）</label><input id="divOvAmt" type="number" step="1" inputmode="decimal" value="'+Math.round(rec.amount)+'"></div>'+
+    '<div class="sheet-actions">'+
+      (rec.overridden ? '<button class="btn" onclick="UI.resetDivOverride(\''+code+'\',\''+exDate+'\')">還原自動</button>' : '<button class="btn" onclick="UI.closeSheet()">取消</button>')+
+      '<button class="btn btn-primary" onclick="UI.submitDivOverride(\''+code+'\',\''+exDate+'\')">儲存</button></div>'
+  );
+}
+function submitDivOverride(code, exDate){
+  const v = parseFloat(document.getElementById('divOvAmt').value);
+  if(isNaN(v) || v<0){ toast('請輸入金額'); return; }
+  if(!DB.divOverrides) DB.divOverrides = {};
+  DB.divOverrides[code+'|'+exDate] = v;
+  save(); closeSheet(); toast('已修正金額'); render();
+}
+function resetDivOverride(code, exDate){
+  if(DB.divOverrides) delete DB.divOverrides[code+'|'+exDate];
+  save(); closeSheet(); toast('已還原為自動計算'); render();
 }
 
 function marketTypeBar(){
@@ -813,12 +1176,12 @@ function marketTypeBar(){
 function renderMarket(){
   const marketType = state.marketType || 'all';
   const enabledAll = DB.symbols.filter(s=> DB.market[s.code] && DB.market[s.code].enabled);
-  let html = '<div class="section-title">市值總覽<span class="tag">需手動設定</span></div>';
+  let html = '<div class="section-title">市值總覽<span class="tag">收盤價自動更新</span></div>';
 
   if(enabledAll.length===0){
     html += '<div class="empty">'+I.market+
       '<b>尚未設定任何市值</b>'+
-      '<p>市值資料不會自動抓取，也不會混進你平常看的投入/股息紀錄裡。想追蹤報酬率的話，先選擇要納入計算的標的並輸入目前股價。</p>'+
+      '<p>市值不會混進你平常看的投入/股息紀錄裡。想追蹤報酬率的話，先選擇要納入計算的標的，股價會自動從 FinMind 抓收盤價。</p>'+
       '<button class="btn btn-primary" onclick="UI.openMarketManageSheet()">'+I.plus+' 設定市值標的</button>'+
       '</div>';
     return html;
@@ -827,7 +1190,8 @@ function renderMarket(){
   const enabled = marketType==='all' ? enabledAll : enabledAll.filter(s=>s.type===marketType);
 
   html += periodFilterBar(marketTypeBar());
-  html += '<div class="period-note">成本與持股股數會反映所選期間結束當天的狀態；市值仍用你目前輸入的股價計算，只有股息是這段期間內實際入帳的金額。</div>';
+  html += '<div class="period-note">成本、持股與市值都以所選期間最後一個交易日為準（市值 = 當日收盤價 × 持股）；選「全部」就用最新收盤價。股息是這段期間內的除息金額。</div>';
+  html += apiNote([].concat(enabledAll.map(s=>'p:'+s.code), enabledAll.filter(s=>s.type==='etf').map(s=>'d:'+s.code)));
 
   if(enabled.length===0){
     html += emptyState('這個分類還沒有設定市值的標的', '切換上方的篩選，或到「管理標的」加入。', I.market);
@@ -836,15 +1200,17 @@ function renderMarket(){
   }
 
   const asOf = periodEndDate(state.pf);
-  let totalCost=0, totalValue=0, totalDiv=0;
+  let totalCost=0, totalValue=0, totalDiv=0, missing=0;
   const rows = enabled.map(s=>{
     const tl = computeTimeline(s.code, asOf);
-    const m = DB.market[s.code];
+    const mp = marketPrice(s.code, asOf);
     const cost = tl.qty*tl.avgCost;
-    const value = tl.qty*(Number(m.price)||0);
+    const priced = mp.price>0 || tl.qty===0;
+    const value = tl.qty*mp.price;
     const div = s.type==='etf' ? dividendInPeriod(s.code) : 0;
-    totalCost+=cost; totalValue+=value; totalDiv+=div;
-    return {sym:s, cost, value, div, updatedAt:m.updatedAt};
+    if(priced){ totalCost+=cost; totalValue+=value; totalDiv+=div; } else { missing++; }
+    const note = mp.src==='api' ? (fmtDateShort(mp.date)+' 收盤') : (mp.src==='manual' ? '備用股價' : '無股價');
+    return {sym:s, cost, value, div, priced, note};
   });
   const totalReturn = totalValue + totalDiv - totalCost;
   const totalPct = totalCost>0 ? (totalReturn/totalCost*100) : 0;
@@ -855,17 +1221,18 @@ function renderMarket(){
     '<div style="display:flex;justify-content:space-between;margin-bottom:10px;"><span style="font-size:12px;color:var(--muted);font-weight:600;">累計股息 · '+periodLabelShort()+'</span><span class="num" style="font-weight:700;color:var(--gold);">'+fmt(totalDiv)+'</span></div>'+
     '<div style="height:1px;background:var(--border);margin:10px 0;"></div>'+
     '<div style="display:flex;justify-content:space-between;"><span style="font-size:13px;font-weight:700;">含息報酬</span><span class="num '+plCls(totalReturn)+'" style="font-weight:700;font-size:17px;">'+fmt(totalReturn)+' ('+(totalPct>=0?'+':'')+fmtNum(totalPct,2)+'%)</span></div>'+
+    (missing ? '<div class="hint" style="margin:10px 0 0;">有 '+missing+' 檔抓不到股價，沒有計入上面的數字。</div>' : '')+
     '</div>';
 
-  html += '<div class="section-title">持股明細<button class="btn btn-ghost btn-sm" onclick="UI.openMarketManageSheet()">管理標的</button></div>';
+  html += '<div class="section-title">持股明細<span style="display:flex;gap:2px;"><button class="btn btn-ghost btn-sm" onclick="UI.refreshData()">重新整理</button><button class="btn btn-ghost btn-sm" onclick="UI.openMarketManageSheet()">管理標的</button></span></div>';
   html += '<div class="sym-list">';
   rows.forEach(r=>{
     const ret = r.value + r.div - r.cost;
     const pct = r.cost>0 ? ret/r.cost*100 : 0;
     html += '<div class="sym-item type-'+r.sym.type+'" onclick="UI.openDetail(\''+r.sym.code+'\')">'+
       '<div class="sym-avatar">'+esc(r.sym.code.slice(0,4))+'</div>'+
-      '<div class="sym-main"><div class="name">'+esc(r.sym.name)+'</div><div class="code">成本 '+fmtNum(r.cost)+' · 市值 '+fmtNum(r.value)+'</div></div>'+
-      '<div class="sym-right"><div class="v num '+plCls(ret)+'">'+(pct>=0?'+':'')+fmtNum(pct,1)+'%</div><div class="l">'+fmtDate(r.updatedAt||'')+' 更新</div></div>'+
+      '<div class="sym-main"><div class="name">'+esc(r.sym.name)+'</div><div class="code">成本 '+fmtNum(r.cost)+' · 市值 '+(r.priced?fmtNum(r.value):'—')+'</div></div>'+
+      '<div class="sym-right"><div class="v num '+(r.priced?plCls(ret):'')+'">'+(r.priced ? (pct>=0?'+':'')+fmtNum(pct,1)+'%' : '—')+'</div><div class="l">'+r.note+'</div></div>'+
       '<div class="chev">'+I.chev+'</div></div>';
   });
   html += '</div>';
@@ -892,17 +1259,15 @@ function renderDetail(code){
     '<div class="metric"><div class="mv num '+(isEtf?'':plCls(realizedTotal))+'">'+(isEtf?fmtNum(tl.qty*tl.avgCost):fmt(realizedTotal))+'</div><div class="ml">'+(isEtf?'投入成本':'已實現損益')+'</div></div>'+
     '</div>';
 
-  const subtabs = [{k:'tx',label:'交易紀錄'}];
-  if(isEtf){ subtabs.push({k:'div',label:'股利紀錄'}); subtabs.push({k:'exdiv',label:'除息日'}); }
-  else { subtabs.push({k:'pl',label:'損益統計'}); }
+  const subtabs = [{k:'tx',label:'交易紀錄'},{k:'trend',label:'股價趨勢'}];
+  if(!isEtf){ subtabs.push({k:'pl',label:'損益統計'}); }
   subtabs.push({k:'split',label:'股票分割'});
   html += '<div class="subtabs">' + subtabs.map(t=>
     '<button class="subtab'+(state.detailSub===t.k?' active':'')+'" onclick="UI.setDetailSub(\''+t.k+'\')">'+t.label+'</button>'
   ).join('') + '</div>';
 
   if(state.detailSub==='tx') html += renderTxSection(sym);
-  else if(state.detailSub==='div') html += renderDivSection(sym);
-  else if(state.detailSub==='exdiv') html += renderExdivSection(sym);
+  else if(state.detailSub==='trend') html += renderTrendSection(sym);
   else if(state.detailSub==='pl') html += renderPlSection(sym, isEtf);
   else if(state.detailSub==='split') html += renderSplitSection(sym);
 
@@ -927,44 +1292,137 @@ function renderTxSection(sym){
   return html;
 }
 
-function renderDivSection(sym){
-  const list = divForCode(sym.code).slice().sort((a,b)=> a.date<b.date?1:-1);
-  const total = list.reduce((s,d)=>s+Number(d.amount),0);
-  let html = '<div class="total-strip"><div class="l">累計股息</div><div class="v num" style="color:var(--gold);">'+fmt(total)+'</div></div>';
-  html += '<div class="filter-row"><div style="font-size:12.5px;color:var(--muted);font-weight:600;">共 '+list.length+' 筆除息紀錄</div>'+
-    '<button class="btn btn-primary btn-sm" onclick="UI.openDivSheet(\''+sym.code+'\')">'+I.plus+' 新增股息</button></div>';
-  if(list.length===0){
-    html += emptyState('還沒有股息紀錄', '除息日和金額目前無法自動爬取，請在這裡手動輸入。', I.coin);
-    return html;
+/* ===================== CHARTS + 股價趨勢 ===================== */
+const CHARTS = {};
+function lineChart(id, o){
+  const W = 340, H = o.h || 170, pl = 40, pr = 8, pt = 8, pb = 20, n = o.dates.length;
+  let min = Infinity, max = -Infinity;
+  o.series.forEach(s=>s.vals.forEach(v=>{ if(v!=null){ if(v<min) min=v; if(v>max) max=v; } }));
+  if(o.band){ o.band.lo.forEach(v=>{ if(v<min) min=v; }); o.band.hi.forEach(v=>{ if(v>max) max=v; }); }
+  if(!isFinite(min) || n<2) return '';
+  if(max===min){ max += 1; min -= 1; }
+  const padv = (max-min)*0.06; min -= padv; max += padv;
+  const X = i=> pl + (i/(n-1))*(W-pl-pr);
+  const Y = v=> pt + (1-(v-min)/(max-min))*(H-pt-pb);
+  const dec = max<100 ? 2 : (max<1000 ? 1 : 0);
+  let g = '';
+  for(let k=0;k<4;k++){
+    const v = min + (max-min)*k/3, y = Y(v).toFixed(1);
+    g += '<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+y+'" y2="'+y+'" style="stroke:var(--border);stroke-width:1"/>'+
+         '<text x="'+(pl-5)+'" y="'+(Number(y)+3)+'" text-anchor="end">'+fmtNum(v,dec)+'</text>';
   }
-  html += '<div class="row-list">' + list.map(d=>
-    '<div class="row-item"><div class="dot dot-div"></div>'+
-    '<div class="row-mid"><div class="t1">除息入帳</div><div class="t2">'+fmtDate(d.date)+(d.note?(' · '+esc(d.note)):'')+'</div></div>'+
-    '<div class="row-amt num" style="color:var(--gold);">'+fmt(d.amount)+'</div>'+
-    '<button class="row-del" onclick="UI.confirmDeleteDiv(\''+d.id+'\')">'+I.trash+'</button></div>'
-  ).join('') + '</div>';
-  return html;
+  const xl = o.xfmt || (d=>d.slice(5).replace('-','/'));
+  g += '<text x="'+pl+'" y="'+(H-5)+'" text-anchor="start">'+xl(o.dates[0])+'</text>'+
+       '<text x="'+(W-pr)+'" y="'+(H-5)+'" text-anchor="end">'+xl(o.dates[n-1])+'</text>';
+  let band = '';
+  if(o.band){
+    let pts = '';
+    for(let i=0;i<n;i++) pts += X(i).toFixed(1)+','+Y(o.band.hi[i]).toFixed(1)+' ';
+    for(let i=n-1;i>=0;i--) pts += X(i).toFixed(1)+','+Y(o.band.lo[i]).toFixed(1)+' ';
+    band = '<polygon points="'+pts+'" style="fill:var(--accent);opacity:.14"/>';
+  }
+  let lines = '';
+  o.series.forEach(s=>{
+    let d = '', pen = false;
+    s.vals.forEach((v,i)=>{ if(v==null){ pen=false; return; } d += (pen?'L':'M')+X(i).toFixed(1)+' '+Y(v).toFixed(1); pen = true; });
+    if(d) lines += '<path d="'+d+'" style="fill:none;stroke:'+s.color+';stroke-width:'+(s.w||1.6)+';stroke-linejoin:round;stroke-linecap:round"/>';
+  });
+  CHARTS[id] = {n, pl, pr, W, X, read:o.read};
+  return '<svg class="chart" viewBox="0 0 '+W+' '+H+'" onpointermove="UI.chartPick(\''+id+'\',event)" onpointerdown="UI.chartPick(\''+id+'\',event)">'+
+    g+band+lines+
+    '<line class="mk" x1="0" x2="0" y1="'+pt+'" y2="'+(H-pb)+'" style="display:none;stroke:var(--muted);stroke-width:1;stroke-dasharray:3 3"/>'+
+    '</svg><div class="ro" id="'+id+'-ro">'+o.read(n-1)+'</div>';
 }
+function chartPick(id, ev){
+  const c = CHARTS[id]; if(!c) return;
+  const svg = ev.currentTarget, r = svg.getBoundingClientRect();
+  const x = (ev.clientX - r.left)/r.width*c.W;
+  let i = Math.round((x-c.pl)/(c.W-c.pl-c.pr)*(c.n-1));
+  i = Math.max(0, Math.min(c.n-1, i));
+  const mk = svg.querySelector('.mk');
+  if(mk){ mk.setAttribute('x1', c.X(i)); mk.setAttribute('x2', c.X(i)); mk.style.display = ''; }
+  const ro = document.getElementById(id+'-ro');
+  if(ro) ro.innerHTML = c.read(i);
+}
+function setTrendRange(v){ state.trendRange = v; render(); }
 
-function renderExdivSection(sym){
-  const list = exdivForCode(sym.code).slice().sort((a,b)=> a.date<b.date?1:-1);
-  let html = '<div class="hint" style="margin-top:0;">新增時輸入除息日、現金股利（每股）、當前股價，殖利率會自動算出來。</div>';
-  html += '<div class="filter-row"><div style="font-size:12.5px;color:var(--muted);font-weight:600;">共 '+list.length+' 筆除息日紀錄</div>'+
-    '<button class="btn btn-primary btn-sm" onclick="UI.openExdivSheet(\''+sym.code+'\')">'+I.plus+' 新增除息日</button></div>';
-  if(list.length===0){
-    html += emptyState('還沒有除息日紀錄', '新增除息日、現金股利和當前股價，系統會自動算出殖利率。', I.split);
+const MA_DEFS = [
+  {n:20,  color:'#F2A93B'},
+  {n:60,  color:'#3E9BE0'},
+  {n:120, color:'#8E6BD8'},
+  {n:240, color:'#E2574C'},
+];
+function renderTrendSection(sym){
+  const code = sym.code;
+  const rows = pricesFor(code);
+  let html = apiNote(['p:'+code]);
+  if(!rows){
+    if(!API.inflight['p:'+code] && !API.errors['p:'+code]){
+      html += '<div class="api-note"><span>準備載入股價…</span></div>';
+    }
+    html += emptyState('還沒有股價資料', '資料來源是 FinMind（每日收盤後更新）。連不上的話，到右上角設定頁做「連線測試」。', I.market);
     return html;
   }
-  html += '<div class="table-wrap"><table class="pl-table"><thead><tr><th>除息日</th><th style="text-align:right;">現金股利</th><th style="text-align:right;">殖利率</th><th></th></tr></thead><tbody>' +
-    list.map(d=>{
-      const price = Number(d.price)||0;
-      const y = price>0 ? (Number(d.amount)/price*100) : null;
-      return '<tr><td class="num">'+fmtDate(d.date)+'</td>'+
-        '<td class="num" style="text-align:right;color:var(--gold);">'+fmtNum(d.amount,2)+'</td>'+
-        '<td class="num" style="text-align:right;font-weight:700;">'+(y==null?'—':fmtNum(y,2)+'%')+'</td>'+
-        '<td style="text-align:right;"><button class="row-del" onclick="UI.confirmDeleteExdiv(\''+d.id+'\')">'+I.trash+'</button></td></tr>';
-    }).join('') +
-    '</tbody></table></div>';
+  const n = rows.length, last = rows[n-1], prev = n>1 ? rows[n-2] : null;
+  const chg = prev ? last[4]-prev[4] : 0;
+  const pct = (prev && prev[4]>0) ? chg/prev[4]*100 : 0;
+  const cls = plCls(chg);
+  const arrow = chg>0 ? '▲' : (chg<0 ? '▼' : '');
+
+  // 1. 股價
+  html += '<div class="card" style="margin-bottom:14px;">'+
+    '<div class="card-title">股價<small>'+fmtDate(last[0])+' 收盤 · <a href="#" onclick="UI.refreshData();return false;" style="color:var(--accent-strong);text-decoration:none;font-weight:600;">重新整理</a></small></div>'+
+    '<div class="price-big num '+cls+'">'+fmtNum(last[4],2)+'</div>'+
+    '<div class="price-sub num '+cls+'">'+arrow+' '+(chg>0?'+':'')+fmtNum(chg,2)+'（'+(pct>0?'+':'')+fmtNum(pct,2)+'%）</div>'+
+    '<div class="mini-row">'+
+      '<div><b class="num">'+fmtNum(last[1],2)+'</b><span>開盤</span></div>'+
+      '<div><b class="num">'+fmtNum(last[2],2)+'</b><span>最高</span></div>'+
+      '<div><b class="num">'+fmtNum(last[3],2)+'</b><span>最低</span></div>'+
+      '<div><b class="num">'+fmtNum(last[5]/1000,0)+'</b><span>成交量(張)</span></div>'+
+    '</div></div>';
+
+  // 2. 近一個月每日走勢（沒有盤中資料，用近 22 個交易日的收盤線 + 每日高低區間）
+  const mrows = rows.slice(-22);
+  const mclose = mrows.map(r=>r[4]);
+  html += '<div class="card" style="margin-bottom:14px;">'+
+    '<div class="card-title">近一個月走勢<small>淺藍色帶 = 每日最高最低 · 可點選或滑動查看</small></div>'+
+    lineChart('c-month-'+code, {
+      dates: mrows.map(r=>r[0]), h:170,
+      series:[{vals:mclose, color:'var(--accent-strong)', w:2}],
+      band:{lo:mrows.map(r=>r[3]), hi:mrows.map(r=>r[2])},
+      read:i=>{
+        const r = mrows[i], pv = i>0 ? mrows[i-1][4] : (rows.length>mrows.length ? rows[rows.length-mrows.length-1][4] : null);
+        const d = pv!=null ? r[4]-pv : null;
+        return '<b class="num" style="color:var(--fg);">'+fmtDate(r[0])+'</b>　收 <b class="num" style="color:var(--fg);">'+fmtNum(r[4],2)+'</b>　高 '+fmtNum(r[2],2)+'　低 '+fmtNum(r[3],2)+
+          (d!=null ? '　<span class="num '+plCls(d)+'">'+(d>0?'+':'')+fmtNum(d,2)+'</span>' : '');
+      }
+    })+'</div>';
+
+  // 3. MA 均線
+  const closes = rows.map(r=>r[4]);
+  const K = {'6m':126, '1y':252, '3y':756}[state.trendRange] || 252;
+  const from = Math.max(0, n-K);
+  const maSeries = MA_DEFS.map(d=>({n:d.n, color:d.color, w:1.4, all:calcMA(closes, d.n)}));
+  const drows = rows.slice(from);
+  const tab = (k,l)=> '<button class="'+(state.trendRange===k?'active':'')+'" onclick="UI.setTrendRange(\''+k+'\')">'+l+'</button>';
+  const short = maSeries.filter(m=>n<m.n).map(m=>'MA'+m.n).join('、');
+  html += '<div class="card">'+
+    '<div class="card-title">MA 均線<div class="seg">'+tab('6m','6個月')+tab('1y','1年')+tab('3y','3年')+'</div></div>'+
+    '<div class="legend"><span><i class="sw" style="background:var(--fg)"></i>收盤</span>'+
+      maSeries.map(m=>'<span><i class="sw" style="background:'+m.color+'"></i>MA'+m.n+'</span>').join('')+'</div>'+
+    lineChart('c-ma-'+code, {
+      dates: drows.map(r=>r[0]), h:200,
+      xfmt:d=>d.slice(2,7).replace('-','/'),
+      series:[{vals:drows.map(r=>r[4]), color:'var(--fg)', w:1.3}].concat(maSeries.map(m=>({vals:m.all.slice(from), color:m.color, w:1.4}))),
+      read:i=>{
+        const gi = from+i;
+        return '<b class="num" style="color:var(--fg);">'+fmtDate(rows[gi][0])+'</b>　收盤 <b class="num" style="color:var(--fg);">'+fmtNum(rows[gi][4],2)+'</b><br>'+
+          maSeries.map(m=>'<span style="color:'+m.color+';font-weight:600;">MA'+m.n+'</span> <span class="num">'+(m.all[gi]!=null?fmtNum(m.all[gi],2):'—')+'</span>').join('　');
+      }
+    })+
+    (short ? '<div class="hint" style="margin:8px 0 0;">資料只有 '+n+' 個交易日，'+short+' 還算不出來。</div>' : '')+
+    '</div>';
+  html += '<div class="hint" style="margin-top:10px;">資料來源：FinMind，每日收盤後更新，不是即時報價。</div>';
   return html;
 }
 
@@ -1065,43 +1523,6 @@ function submitTx(code){
   save(); closeSheet(); toast('已新增交易紀錄'); render();
 }
 
-function openDivSheet(code){
-  openSheet(
-    '<div class="sheet-head"><h3>新增股息紀錄</h3><button class="icon-btn" onclick="UI.closeSheet()">'+I.close+'</button></div>'+
-    '<div class="field"><label>除息入帳日期</label><input id="divDate" type="date" value="'+todayStr()+'"></div>'+
-    '<div class="field"><label>股息金額（NT$，稅後實領）</label><input id="divAmount" type="number" step="1" inputmode="decimal" placeholder="0"></div>'+
-    '<div class="field"><label>備註（選填）</label><input id="divNote" placeholder="例如：第2季配息"></div>'+
-    '<div class="sheet-actions"><button class="btn" onclick="UI.closeSheet()">取消</button><button class="btn btn-primary" onclick="UI.submitDiv(\''+code+'\')">儲存</button></div>'
-  );
-}
-function submitDiv(code){
-  const date = document.getElementById('divDate').value;
-  const amount = parseFloat(document.getElementById('divAmount').value);
-  const note = document.getElementById('divNote').value.trim();
-  if(!date || !(amount>0)){ toast('請填寫日期與金額'); return; }
-  DB.dividends.push({id:nextId(), code, date, amount, note});
-  save(); closeSheet(); toast('已新增股息紀錄'); render();
-}
-
-function openExdivSheet(code){
-  openSheet(
-    '<div class="sheet-head"><h3>新增除息日</h3><button class="icon-btn" onclick="UI.closeSheet()">'+I.close+'</button></div>'+
-    '<div class="field"><label>除息日</label><input id="exdivDate" type="date" value="'+todayStr()+'"></div>'+
-    '<div class="field"><label>現金股利（NT$，每股）</label><input id="exdivAmount" type="number" step="0.01" inputmode="decimal" placeholder="0.00"></div>'+
-    '<div class="field"><label>當前股價</label><input id="exdivPrice" type="number" step="0.01" inputmode="decimal" placeholder="0.00"></div>'+
-    '<div class="hint">殖利率 = 現金股利 ÷ 當前股價 × 100%，系統會自動算。</div>'+
-    '<div class="sheet-actions"><button class="btn" onclick="UI.closeSheet()">取消</button><button class="btn btn-primary" onclick="UI.submitExdiv(\''+code+'\')">儲存</button></div>'
-  );
-}
-function submitExdiv(code){
-  const date = document.getElementById('exdivDate').value;
-  const amount = parseFloat(document.getElementById('exdivAmount').value);
-  const price = parseFloat(document.getElementById('exdivPrice').value);
-  if(!date || !(amount>0) || !(price>0)){ toast('請填寫除息日、現金股利與當前股價'); return; }
-  DB.exdiv.push({id:nextId(), code, date, amount, price});
-  save(); closeSheet(); toast('已新增除息日紀錄'); render();
-}
-
 function openSplitSheet(code){
   openSheet(
     '<div class="sheet-head"><h3>新增股票分割</h3><button class="icon-btn" onclick="UI.closeSheet()">'+I.close+'</button></div>'+
@@ -1127,12 +1548,12 @@ function openMarketManageSheet(){
         '<div><div class="t">'+esc(s.name)+'</div><div class="d">'+esc(s.code)+'</div></div>'+
         '<label class="switch"><input type="checkbox" '+(m.enabled?'checked':'')+' onchange="UI.toggleMarketEnabled(\''+s.code+'\', this.checked)"><div class="track"></div><div class="thumb"></div></label>'+
       '</div>'+
-      '<div class="field" style="margin-bottom:0;"><label>目前股價</label><input type="number" step="0.01" value="'+(m.price||'')+'" placeholder="0.00" onchange="UI.setMarketPrice(\''+s.code+'\', this.value)"></div>'+
+      '<div class="field" style="margin-bottom:0;"><label>備用股價（自動抓不到時才用，可不填）</label><input type="number" step="0.01" value="'+(m.price||'')+'" placeholder="0.00" onchange="UI.setMarketPrice(\''+s.code+'\', this.value)"></div>'+
       '</div>';
   }).join('');
   openSheet(
     '<div class="sheet-head"><h3>管理市值標的</h3><button class="icon-btn" onclick="UI.closeSheet()">'+I.close+'</button></div>'+
-    '<div class="hint" style="margin-top:0;">開啟開關並輸入目前股價，才會被計入市值總覽；股價需要自己定期更新。</div>'+
+    '<div class="hint" style="margin-top:0;">開啟開關就會計入市值總覽，收盤價會自動抓取。備用股價只在自動抓不到資料時才會用到。</div>'+
     (items || emptyState('還沒有任何標的','先到個股或存股新增標的。', I.inbox)) +
     '<div class="sheet-actions" style="margin-top:4px;"><button class="btn btn-primary btn-block" onclick="UI.closeSheet();UI.render()">完成</button></div>'
   );
@@ -1159,8 +1580,60 @@ function openSettingsSheet(){
       '<button class="btn btn-primary btn-block" onclick="UI.openExportSheet()">匯出備份</button>'+
       '<button class="btn btn-block" onclick="UI.openImportSheet()">從備份匯入</button>'+
       (DB.demo ? '<button class="btn btn-block" onclick="UI.clearDemo()">清除範例資料</button>' : '<button class="btn btn-danger btn-block" onclick="UI.confirmResetAll()">清除全部資料</button>')+
-    '</div>'
+    '</div>'+
+    '<div style="height:1px;background:var(--border);margin:18px 0 14px;"></div>'+
+    '<div style="font-size:13px;font-weight:700;margin-bottom:6px;">股價資料（FinMind）</div>'+
+    '<div class="hint" style="margin-top:0;">股價與除息資料由 FinMind 提供，每日收盤後更新，不是即時。不填 token 也能用，但次數較少；到 finmindtrade.com 註冊就能拿到免費 token，貼在下面（只存在這支手機，不會進備份檔）。</div>'+
+    '<div class="field"><label>FinMind token（選填）</label><input id="fmToken" value="'+esc(getToken())+'" placeholder="貼上 token" autocomplete="off" autocapitalize="off" spellcheck="false"></div>'+
+    '<div class="sheet-actions"><button class="btn" onclick="UI.saveToken()">儲存 token</button><button class="btn btn-primary" onclick="UI.runApiTest()">連線測試</button></div>'+
+    '<div class="api-test" id="apiTestOut"></div>'+
+    '<div style="text-align:center;margin-top:8px;"><button class="btn btn-ghost btn-sm" onclick="UI.clearCache()">清除股價快取</button></div>'
   );
+}
+function saveToken(){
+  setToken(document.getElementById('fmToken').value.trim());
+  API.failed = {}; API.errors = {};
+  toast('已儲存 token');
+}
+function clearCache(){
+  CACHE = {prices:{}, div:{}}; saveCache(); API.failed = {}; API.errors = {};
+  toast('已清除股價快取'); render();
+}
+async function runApiTest(){
+  const out = document.getElementById('apiTestOut');
+  out.textContent = '測試中，請稍等…';
+  const lines = [];
+  const show = ()=>{ out.innerHTML = lines.join('<br>'); };
+  const ok = t=> '✅ '+t, bad = t=> '❌ '+esc(t);
+  let netFail = false;
+  async function step(label, fn){
+    try{ lines.push(ok(label+'：'+await fn())); }
+    catch(e){ if(e.kind==='network') netFail = true; lines.push(bad(label+'：'+e.message)); }
+    show();
+  }
+  await queue(async()=>{
+    await step('股價 TaiwanStockPrice', async()=>{
+      const rows = await fmGet('TaiwanStockPrice', '0050', addDays(todayStr(), -14));
+      if(!rows.length) throw new Error('連線成功，但沒有資料');
+      const r = rows[rows.length-1];
+      return rows.length+' 筆，最新 '+r.date+' 收 '+r.close;
+    });
+    let policy = [], result = [];
+    await step('除息公告 TaiwanStockDividend', async()=>{
+      policy = await fmGet('TaiwanStockDividend', '0050', '2023-01-01');
+      if(!policy.length) throw new Error('連線成功，但查不到 0050 的資料');
+      return policy.length+' 筆；欄位：'+Object.keys(policy[0]).slice(0,10).join(', ')+'…';
+    });
+    await step('除息結果 TaiwanStockDividendResult', async()=>{
+      result = await fmGet('TaiwanStockDividendResult', '0050', '2023-01-01');
+      if(!result.length) throw new Error('連線成功，但查不到 0050 的資料');
+      return result.length+' 筆；欄位：'+Object.keys(result[0]).slice(0,8).join(', ')+'…';
+    });
+    const evs = parseDivEvents(policy, result);
+    lines.push(evs.length ? ok('解析出 '+evs.length+' 筆除息日，最新：'+evs[0].exDate+'，每股 '+evs[0].cash+(evs[0].payDate?'，入帳 '+evs[0].payDate:'')) : bad('解析不出除息日（這檔可能沒有資料）'));
+    if(netFail) lines.push('<span style="color:var(--loss);">全部失敗且是「連不上」：多半是瀏覽器的跨網域限制或沒有網路，請把這個畫面截圖給我。</span>');
+    show();
+  });
 }
 function openExportSheet(){
   openSheet(
@@ -1219,6 +1692,7 @@ function handleImportFile(file){
       if(!data.exdiv) data.exdiv = [];
       if(!data.dividends) data.dividends = [];
       if(!data.splits) data.splits = [];
+      if(!data.divOverrides) data.divOverrides = {};
       DB = data; save(); closeSheet(); toast('匯入成功'); go('home');
     }catch(err){ toast('格式錯誤，請確認選擇的是正確的備份檔案'); }
   };
@@ -1243,6 +1717,7 @@ function confirmDeleteSymbol(code){
     DB.dividends = DB.dividends.filter(d=>d.code!==code);
     DB.exdiv = DB.exdiv.filter(d=>d.code!==code);
     DB.splits = DB.splits.filter(s=>s.code!==code);
+    Object.keys(DB.divOverrides||{}).forEach(k=>{ if(k.indexOf(code+'|')===0) delete DB.divOverrides[k]; });
     delete DB.market[code];
     save(); closeDetail(); toast('已刪除');
   });
@@ -1283,8 +1758,9 @@ window.UI = {
   setPfMode, setPfYear, setPfMonth, setMarketType, filterSymList,
   openAddSymbolSheet, pickSymType, submitAddSymbol,
   openTxSheet, pickTxType, submitTx,
-  openDivSheet, submitDiv,
-  openExdivSheet, submitExdiv,
+  toggleCard, openDivEdit, submitDivOverride, resetDivOverride,
+  setTrendRange, chartPick, retryApi, refreshData,
+  saveToken, runApiTest, clearCache,
   openSplitSheet, submitSplit,
   openMarketManageSheet, toggleMarketEnabled, setMarketPrice,
   openSettingsSheet, openExportSheet, downloadBackup, openImportSheet, handleImportFile,
@@ -1296,6 +1772,7 @@ window.UI = {
 /* ===================== BOOT ===================== */
 function start(){
   load();
+  loadCache();
   render();
 }
 if(window.claude && window.claude.hot){
@@ -1304,6 +1781,4 @@ if(window.claude && window.claude.hot){
   start();
 }
 })();
-</script>
-</body>
-</html>
+</script></body></html>
