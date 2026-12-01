@@ -447,6 +447,7 @@ function load(){
       if(!DB.dividends) DB.dividends=[];
       if(!DB.splits) DB.splits=[];
       if(!DB.divOverrides) DB.divOverrides={};
+      (DB.symbols||[]).forEach(x=>{ if(!DB.market[x.code]) DB.market[x.code]={enabled:true, price:0, updatedAt:''}; });
       return;
     }
   }catch(e){}
@@ -1500,6 +1501,7 @@ function submitAddSymbol(){
   if(!code || !name){ toast('請填寫代號與名稱'); return; }
   if(DB.symbols.some(s=>s.code===code)){ toast('這個代號已經存在了'); return; }
   DB.symbols.push({code, name, type});
+  DB.market[code] = {enabled:true, price:0, updatedAt:''};
   save(); closeSheet(); toast('已新增 '+name);
   state.tab = type==='stock' ? 'stocks' : 'etf';
   render();
