@@ -256,6 +256,7 @@ table.pl-table{ width:100%; border-collapse:collapse; font-size:13px; }
 table.pl-table th{ text-align:left; font-size:11px; color:var(--muted); font-weight:600; padding:0 8px 8px; border-bottom:1px solid var(--border); }
 table.pl-table td{ padding:9px 8px; border-bottom:1px solid var(--border); }
 table.pl-table tr:last-child td{ border-bottom:none; }
+table.yr-table th{ font-size:13px; color:var(--fg); padding:9px 8px; }
 .table-wrap{ overflow-x:auto; background:var(--surface); border:1px solid var(--border); border-radius:14px; box-shadow:var(--shadow); padding:4px 8px; }
 
 .total-strip{ display:flex; justify-content:space-between; align-items:center; background:var(--surface-alt); border-radius:12px; padding:11px 14px; margin-bottom:12px; }
@@ -1114,7 +1115,7 @@ function renderDividendSummary(){
   const years = Array.from(new Set(all.map(d=>d.date.slice(0,4)))).sort().reverse();
   const names = etfs.filter(s=>recs[s.code].length>0);
   html += '<div class="section-title">年度 × 標的 股息總表<span class="tag">歷年全覽</span></div>';
-  html += '<div class="table-wrap"><table class="pl-table"><thead><tr><th>年度</th>'+
+  html += '<div class="table-wrap"><table class="pl-table yr-table"><thead><tr><th>年度</th>'+
     names.map(n=>'<th style="text-align:right;">'+esc(n.code)+'</th>').join('')+
     '<th style="text-align:right;">小計</th></tr></thead><tbody>';
   years.forEach(y=>{
