@@ -784,6 +784,11 @@ function parseDivEvents(policy, result){
     return {exDate:e.exDate, payDate:e.payDate||'', cash: (e.cashP>0 ? e.cashP : (e.cashR||0)), beforePrice:e.beforePrice||0};
   }).filter(e=>e.cash>0).sort((a,b)=> a.exDate<b.exDate ? 1 : -1);
 }
+function addMonths(dateStr, n){
+  const y=+dateStr.slice(0,4), m=+dateStr.slice(5,7)-1, d=+dateStr.slice(8,10);
+  const t=new Date(Date.UTC(y, m+n, 1)); const last=new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth()+1, 0)).getUTCDate();
+  t.setUTCDate(Math.min(d,last)); return t.toISOString().slice(0,10);
+}
 function divEvents(code){ const c = CACHE.div[code]; return c ? parseDivEvents(c.policy, c.result) : []; }
 function eventYield(code, ev){
   if(ev.exDate > todayStr()) return null;               // yield only appears on/after the ex-dividend date
@@ -1023,6 +1028,24 @@ function etfSubtabsHtml(){
   const t = (k, label)=> '<button class="subtab'+(state.etfSub===k?' active':'')+'" onclick="UI.setEtfSub(\''+k+'\')">'+label+'</button>';
   return '<div class="subtabs">'+t('list','持股列表')+t('dividends','股息總表')+t('exdiv','除息日')+'</div>';
 }
+let BARSEQ=0;
+function barChart(items, fmtVal){
+  if(!items.length) return '';
+  const id='bg'+(++BARSEQ), W=320, H=140, top=22, bot=24, n=items.length;
+  const max=Math.max.apply(null, items.map(i=>i.val))||1;
+  const slot=W/6, bw=Math.min(34, slot*0.62), x0=(W-slot*n)/2;
+  let g='<defs><linearGradient id="'+id+'" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--accent-strong)"/><stop offset="100%" stop-color="var(--accent-soft)"/></linearGradient></defs>';
+  items.forEach((it,k)=>{
+    const h=Math.max(3,(H-top-bot)*it.val/max), x=x0+slot*k+(slot-bw)/2, y=H-bot-h;
+    g+='<rect x="'+x+'" y="'+y+'" width="'+bw+'" height="'+h+'" rx="5" fill="url(#'+id+')"/>'+
+      '<text x="'+(x+bw/2)+'" y="'+(y-5)+'" font-size="10.5" font-weight="600" fill="var(--fg)" text-anchor="middle">'+fmtVal(it.val)+'</text>'+
+      '<text x="'+(x+bw/2)+'" y="'+(H-8)+'" font-size="10.5" fill="var(--muted)" text-anchor="middle">'+it.label+'</text>';
+  });
+  return '<svg viewBox="0 0 '+W+' '+H+'" width="100%" style="display:block;margin:6px 0 10px;">'+g+'</svg>';
+}
+function ymLabel(d){ return d.slice(2,4)+'/'+parseInt(d.slice(5,7),10); }
+function mdLabel(d){ return parseInt(d.slice(5,7),10)+'/'+parseInt(d.slice(8,10),10); }
+
 function accHead(kind, code, title, sub, right, open){
   return '<div class="acc-head" onclick="UI.toggleCard(\''+kind+'\',\''+code+'\')">'+
     '<div class="dot"></div>'+
@@ -1080,6 +1103,8 @@ function renderDividendSummary(){
       accHead('div', n.code, n.name, '共 '+list.length+' 筆', '<div class="row-amt num" style="color:var(--gold);">'+fmt(sum)+'</div>', open);
     if(open){
       html += '<div class="acc-body">';
+      const bars = recs[n.code].slice().sort((a,b)=> a.date<b.date?-1:1).slice(-6).map(d=>({label:ymLabel(d.date), val:d.amount}));
+      html += barChart(bars, v=>fmtNum(v));
       if(list.length===0) html += '<div style="font-size:12px;color:var(--muted);padding:10px 0;">這段期間沒有股息紀錄。</div>';
       list.forEach(d=>{
         if(d.kind==='auto'){
@@ -1106,13 +1131,26 @@ function renderDividendSummary(){
 function renderExdivPage(){
   let html = etfSubtabsHtml();
   const etfs = DB.symbols.filter(s=>s.type==='etf');
-  html += '<div class="hint" style="margin-top:0;">除息日、實際入帳日、現金股利在公告後就會更新；殖利率要到除息日當天才算出（現金股利 ÷ 除息日前一天收盤價）。</div>';
   html += apiNote([].concat(etfs.map(s=>'d:'+s.code), etfs.map(s=>'p:'+s.code)));
   if(etfs.length===0){
     html += emptyState('還沒有存股標的', '到「持股列表」新增存股標的後，這裡會自動顯示除息資料。', I.etf);
     return html;
   }
   const today = todayStr();
+  const recent = [];
+  etfs.forEach(s=>{
+    divEvents(s.code).forEach(e=>{
+      if(today >= addMonths(e.exDate,-1) && today <= addMonths(e.exDate,1)) recent.push({code:s.code, exDate:e.exDate});
+    });
+  });
+  recent.sort((a,b)=> a.exDate<b.exDate?1:(a.exDate>b.exDate?-1:(a.code<b.code?-1:1)));
+  if(recent.length){
+    html += '<div style="display:flex;align-items:flex-start;gap:18px;padding:4px 4px 14px;">'+
+      '<div style="font-size:13px;font-weight:700;color:var(--accent-strong);white-space:nowrap;padding-top:1px;">最新除息</div>'+
+      '<div style="flex:1;display:flex;flex-direction:column;gap:6px;">'+
+      recent.map(r=>'<div style="display:flex;gap:18px;font-size:14px;"><b class="num" style="min-width:56px;">'+esc(r.code)+'</b><span class="num" style="color:var(--muted);">'+mdLabel(r.exDate)+(r.exDate>today?' <span class="chip warn">預計</span>':'')+'</span></div>').join('')+
+      '</div></div>';
+  }
   html += '<div class="row-list">';
   etfs.forEach(s=>{
     const evs = divEvents(s.code);
@@ -1132,6 +1170,7 @@ function renderExdivPage(){
       if(rows.length===0){
         html += '<div style="font-size:12px;color:var(--muted);padding:10px 0;">FinMind 目前沒有這檔的除息資料。</div>';
       } else {
+        html += barChart(rows.slice().sort((a,b)=> a.exDate<b.exDate?-1:1).slice(-6).map(r=>({label:ymLabel(r.exDate), val:r.cash})), v=>fmtNum(v,2).replace(/0+$/,'').replace(/\.$/,''));
         html += '<table class="acc-table"><thead><tr><th>除息日</th><th>實際入帳日</th><th>現金股利</th><th>殖利率</th><th></th></tr></thead><tbody>'+
           rows.map(r=>
             '<tr><td class="num">'+fmtDateShort(r.exDate)+(r.future?'<span class="chip warn">預計</span>':'')+'</td>'+
@@ -1382,12 +1421,7 @@ function renderTrendSection(sym){
     '<div class="card-title">股價<small>'+fmtDate(last[0])+' 收盤 · <a href="#" onclick="UI.refreshData();return false;" style="color:var(--accent-strong);text-decoration:none;font-weight:600;">重新整理</a></small></div>'+
     '<div class="price-big num '+cls+'">'+fmtNum(last[4],2)+'</div>'+
     '<div class="price-sub num '+cls+'">'+arrow+' '+(chg>0?'+':'')+fmtNum(chg,2)+'（'+(pct>0?'+':'')+fmtNum(pct,2)+'%）</div>'+
-    '<div class="mini-row">'+
-      '<div><b class="num">'+fmtNum(last[1],2)+'</b><span>開盤</span></div>'+
-      '<div><b class="num">'+fmtNum(last[2],2)+'</b><span>最高</span></div>'+
-      '<div><b class="num">'+fmtNum(last[3],2)+'</b><span>最低</span></div>'+
-      '<div><b class="num">'+fmtNum(last[5]/1000,0)+'</b><span>成交量(張)</span></div>'+
-    '</div></div>';
+    '</div>';
 
   // 2. 最新交易日走勢（FinMind 只有日資料，沒有盤中分時；用開高低收畫出當天的區間）
   const dc = last[4]>last[1] ? 'var(--gain)' : (last[4]<last[1] ? 'var(--decline)' : 'var(--muted)');
@@ -1409,6 +1443,7 @@ function renderTrendSection(sym){
       '<div><b class="num">'+fmtNum(last[1],2)+'</b><span>○ 開盤</span></div>'+
       '<div><b class="num '+cls+'">'+fmtNum(last[4],2)+'</b><span>● 收盤</span></div>'+
       '<div><b class="num">'+(pc!=null?fmtNum(pc,2):'—')+'</b><span>┆ 昨收</span></div>'+
+      '<div><b class="num">'+fmtNum(last[5]/1000,0)+'</b><span>成交量(張)</span></div>'+
     '</div></div>';
 
   // 3. MA 均線
