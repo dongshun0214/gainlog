@@ -1034,10 +1034,16 @@ function barChart(items, fmtVal){
   const id='bg'+(++BARSEQ), W=320, H=140, top=22, bot=24, n=items.length;
   const max=Math.max.apply(null, items.map(i=>i.val))||1;
   const slot=W/6, bw=Math.min(34, slot*0.62), x0=(W-slot*n)/2;
-  let g='<defs><linearGradient id="'+id+'" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--accent-strong)"/><stop offset="100%" stop-color="var(--accent-soft)"/></linearGradient></defs>';
+  const mean=items.reduce((a,i)=>a+i.val,0)/n, mn=Math.min.apply(null,items.map(i=>i.val));
+  const colorOf=v=>{
+    if(v>=mean){ const t=max>mean ? (v-mean)/(max-mean) : 0; return t<=0 ? 'var(--accent-strong)' : 'color-mix(in srgb, var(--accent-strong) '+Math.round(100-t*45)+'%, #0B3358)'; }
+    const t=mean>mn ? (mean-v)/(mean-mn) : 0;
+    return 'color-mix(in srgb, var(--accent-strong) '+Math.round(100-t*68)+'%, var(--surface))';
+  };
+  let g='';
   items.forEach((it,k)=>{
     const h=Math.max(3,(H-top-bot)*it.val/max), x=x0+slot*k+(slot-bw)/2, y=H-bot-h;
-    g+='<rect x="'+x+'" y="'+y+'" width="'+bw+'" height="'+h+'" rx="5" fill="url(#'+id+')"/>'+
+    g+='<rect x="'+x+'" y="'+y+'" width="'+bw+'" height="'+h+'" rx="5" fill="'+colorOf(it.val)+'"/>'+
       '<text x="'+(x+bw/2)+'" y="'+(y-5)+'" font-size="10.5" font-weight="600" fill="var(--fg)" text-anchor="middle">'+fmtVal(it.val)+'</text>'+
       '<text x="'+(x+bw/2)+'" y="'+(H-8)+'" font-size="10.5" fill="var(--muted)" text-anchor="middle">'+it.label+'</text>';
   });
@@ -1145,11 +1151,11 @@ function renderExdivPage(){
   });
   recent.sort((a,b)=> a.exDate<b.exDate?1:(a.exDate>b.exDate?-1:(a.code<b.code?-1:1)));
   if(recent.length){
-    html += '<div style="display:flex;align-items:flex-start;gap:18px;padding:4px 4px 14px;">'+
-      '<div style="font-size:13px;font-weight:700;color:var(--accent-strong);white-space:nowrap;padding-top:1px;">最新除息</div>'+
-      '<div style="flex:1;display:flex;flex-direction:column;gap:6px;">'+
-      recent.map(r=>'<div style="display:flex;gap:18px;font-size:14px;"><b class="num" style="min-width:56px;">'+esc(r.code)+'</b><span class="num" style="color:var(--muted);">'+mdLabel(r.exDate)+(r.exDate>today?' <span class="chip warn">預計</span>':'')+'</span></div>').join('')+
-      '</div></div>';
+    html += '<div class="total-strip" style="display:block;padding:8px 14px;">'+recent.map((r,i)=>
+      '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center;padding:9px 0;">'+
+      '<div class="l" style="text-align:left;">'+(i===0?'最新除息':'')+'</div>'+
+      '<div class="num" style="text-align:center;font-size:17px;font-weight:700;color:var(--accent-strong);">'+esc(r.code)+'</div>'+
+      '<div class="num" style="text-align:right;font-size:17px;font-weight:700;color:var(--gold);">'+mdLabel(r.exDate)+'</div></div>').join('')+'</div>';
   }
   html += '<div class="row-list">';
   etfs.forEach(s=>{
