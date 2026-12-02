@@ -901,7 +901,36 @@ function render(){
   app.innerHTML = headerHtml() + '<main id="main"></main>' + tabbarHtml() + fabHtml();
   document.getElementById('main').innerHTML = state.detailCode ? renderDetail(state.detailCode) : renderTab();
   if(!state.detailCode && state.tab==='stocks' && state.search){ filterSymList(state.search); }
+  alignHooks();
   ensureForPage();
+}
+function textBox(btn){
+  const n = btn && btn.firstChild; if(!n) return null;
+  const r = document.createRange(); r.selectNodeContents(n); return r.getBoundingClientRect();
+}
+// 把「最新除息」「股價漲跌」對齊到上方分頁文字的位置（用實際量測）
+function alignHooks(){
+  try{
+    const strip = document.getElementById('latestEx');
+    if(strip){
+      const tabs = document.querySelectorAll('.subtabs .subtab');
+      const a = textBox(tabs[0]), b = textBox(tabs[1]), c = textBox(tabs[2]), sr = strip.getBoundingClientRect();
+      if(a && b && c){
+        strip.querySelectorAll('.lx-l').forEach(e=>{ e.style.left = (a.left-sr.left)+'px'; });
+        strip.querySelectorAll('.lx-c').forEach(e=>{ e.style.left = (b.left-sr.left)+'px'; });
+        strip.querySelectorAll('.lx-r').forEach(e=>{ e.style.right = (sr.right-c.right)+'px'; });
+      }
+    }
+    const row = document.getElementById('priceRow');
+    if(row){
+      const tab = Array.from(document.querySelectorAll('.subtabs .subtab')).find(x=>x.textContent.trim()==='股價趨勢');
+      const t = textBox(tab), big = row.firstElementChild, sub = row.lastElementChild;
+      if(t && big && sub){
+        const gap = t.left - big.getBoundingClientRect().right;
+        sub.style.marginLeft = Math.max(10, gap)+'px';
+      }
+    }
+  }catch(e){}
 }
 
 function headerHtml(){
@@ -1151,11 +1180,11 @@ function renderExdivPage(){
   });
   recent.sort((a,b)=> a.exDate<b.exDate?1:(a.exDate>b.exDate?-1:(a.code<b.code?-1:1)));
   if(recent.length){
-    html += '<div class="total-strip" style="display:block;padding:8px 14px;">'+recent.map((r,i)=>
-      '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center;padding:9px 0;">'+
-      '<div class="l" style="text-align:left;">'+(i===0?'最新除息':'')+'</div>'+
-      '<div class="num" style="text-align:center;font-size:17px;font-weight:700;color:var(--accent-strong);">'+esc(r.code)+'</div>'+
-      '<div class="num" style="text-align:right;font-size:17px;font-weight:700;color:var(--gold);">'+mdLabel(r.exDate)+'</div></div>').join('')+'</div>';
+    html += '<div id="latestEx" style="margin:2px 0 12px;">'+recent.map((r,i)=>
+      '<div style="position:relative;height:38px;">'+
+      '<div class="lx-l" style="position:absolute;top:50%;transform:translateY(-50%);font-size:13px;font-weight:700;color:var(--muted);white-space:nowrap;">'+(i===0?'最新除息':'')+'</div>'+
+      '<div class="lx-c num" style="position:absolute;top:50%;transform:translateY(-50%);font-size:17px;font-weight:700;color:var(--accent-strong);">'+esc(r.code)+'</div>'+
+      '<div class="lx-r num" style="position:absolute;top:50%;transform:translateY(-50%);font-size:17px;font-weight:700;color:var(--gold);">'+mdLabel(r.exDate)+'</div></div>').join('')+'</div>';
   }
   html += '<div class="row-list">';
   etfs.forEach(s=>{
@@ -1425,8 +1454,9 @@ function renderTrendSection(sym){
   // 1. 股價
   html += '<div class="card" style="margin-bottom:14px;">'+
     '<div class="card-title">股價<small>'+fmtDate(last[0])+' 收盤 · <a href="#" onclick="UI.refreshData();return false;" style="color:var(--accent-strong);text-decoration:none;font-weight:600;">重新整理</a></small></div>'+
-    '<div class="price-big num '+cls+'">'+fmtNum(last[4],2)+'</div>'+
-    '<div class="price-sub num '+cls+'">'+arrow+' '+(chg>0?'+':'')+fmtNum(chg,2)+'（'+(pct>0?'+':'')+fmtNum(pct,2)+'%）</div>'+
+    '<div id="priceRow" style="display:flex;align-items:baseline;">'+
+      '<div class="price-big num '+cls+'">'+fmtNum(last[4],2)+'</div>'+
+      '<div class="price-sub num '+cls+'" style="margin-top:0;white-space:nowrap;">'+arrow+' '+(chg>0?'+':'')+fmtNum(chg,2)+'（'+(pct>0?'+':'')+fmtNum(pct,2)+'%）</div></div>'+
     '</div>';
 
   // 2. 最新交易日走勢（FinMind 只有日資料，沒有盤中分時；用開高低收畫出當天的區間）
