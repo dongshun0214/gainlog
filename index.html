@@ -202,6 +202,11 @@ nav.tabbar{
 
 /* ---------- detail panel ---------- */
 .detail-head{ display:flex; align-items:center; gap:10px; margin:4px 0 16px; }
+.detail-title{ min-width:0; flex:1; }
+.nav-btns{ display:flex; gap:6px; align-items:center; }
+.nav-btn{ width:34px; height:38px; border:none; border-radius:11px; background:var(--accent); display:flex; align-items:center; justify-content:center; padding:0; cursor:pointer; }
+.nav-btn svg{ width:20px; height:20px; }
+.nav-btn.off{ opacity:.35; cursor:default; }
 .detail-head .sym-avatar{ width:46px; height:46px; }
 .detail-title{ flex:1; min-width:0; }
 .detail-title h2{ font-size:18px; font-weight:700; display:flex; align-items:center; gap:7px; }
@@ -859,6 +864,17 @@ function periodFilterBar(trailing){
 }
 
 function go(tab){ state.tab=tab; state.detailCode=null; state.etfSub='list'; render(); window.scrollTo(0,0); }
+function symOrder(type){
+  const list = DB.symbols.filter(s=>s.type===type);
+  if(type!=='stock') return list;
+  return list.map((x,i)=>({x,i,z:computeTimeline(x.code).qty===0})).sort((a,b)=>(a.z-b.z)||(a.i-b.i)).map(o=>o.x);
+}
+function stepDetail(dir){
+  const cur = DB.symbols.find(s=>s.code===state.detailCode); if(!cur) return;
+  const ord = symOrder(cur.type), i = ord.findIndex(s=>s.code===cur.code), t = ord[i+dir];
+  if(!t) return;
+  state.detailCode=t.code; state.detailSub='tx'; state.plGran='month'; render(); window.scrollTo(0,0);
+}
 function openDetail(code){ state.detailCode=code; state.detailSub='tx'; state.plGran='month'; render(); window.scrollTo(0,0); }
 function closeDetail(){ state.detailCode=null; render(); window.scrollTo(0,0); }
 
@@ -1323,6 +1339,13 @@ function renderMarket(){
 }
 
 /* ===================== RENDER: DETAIL ===================== */
+const ARROW_L='<svg viewBox="0 0 24 24" fill="#fff" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5L4 12l8 7v-4h8V9h-8z"/></svg>';
+const ARROW_R='<svg viewBox="0 0 24 24" fill="#fff" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5l8 7-8 7v-4H4V9h8z"/></svg>';
+function navBtns(sym){
+  const ord = symOrder(sym.type), i = ord.findIndex(s=>s.code===sym.code);
+  const b = (dir, icon, ok, label)=> '<button class="nav-btn'+(ok?'':' off')+'" aria-label="'+label+'"'+(ok?' onclick="UI.stepDetail('+dir+')"':' disabled')+'>'+icon+'</button>';
+  return '<div class="nav-btns">'+b(-1,ARROW_L,i>0,'上一檔')+b(1,ARROW_R,i>=0 && i<ord.length-1,'下一檔')+'</div>';
+}
 function renderDetail(code){
   const sym = DB.symbols.find(s=>s.code===code);
   if(!sym) return emptyState('找不到這筆標的','可能已被刪除。', I.inbox);
@@ -1333,6 +1356,7 @@ function renderDetail(code){
   let html = '<div class="detail-head"><div class="sym-avatar">'+esc(code.slice(0,4))+'</div>'+
     '<div class="detail-title"><h2>'+esc(sym.name)+' <span class="badge badge-'+sym.type+'">'+(isEtf?'ETF':'個股')+'</span></h2>'+
     '<div class="code">'+esc(code)+'</div></div>'+
+    navBtns(sym)+
     '<button class="icon-btn" onclick="UI.confirmDeleteSymbol(\''+code+'\')">'+I.trash+'</button>'+
     '</div>';
 
@@ -1843,7 +1867,7 @@ function setPlGran(v){ state.plGran=v; render(); }
 
 /* ===================== PUBLIC API ===================== */
 window.UI = {
-  go, openDetail, closeDetail, setEtfSub, setDetailSub, setPlGran,
+  go, openDetail, stepDetail, closeDetail, setEtfSub, setDetailSub, setPlGran,
   setPfMode, setPfYear, setPfMonth, setMarketType, filterSymList,
   openAddSymbolSheet, pickSymType, submitAddSymbol,
   openTxSheet, pickTxType, submitTx,
