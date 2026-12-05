@@ -390,7 +390,7 @@ table.yr-table th{ font-size:13px; color:var(--fg); padding:9px 8px; }
   /* 沒有分欄的頁面（首頁、股息總表、除息日）限制寬度、不要拉太開 */
   main > .section-title:first-child{ margin-top:6px; }
   /* 左右分欄 */
-  .split{ display:grid; grid-template-columns:minmax(380px,440px) minmax(0,1fr); gap:22px; align-items:start; }
+  .split{ display:grid; grid-template-columns:440px minmax(0,1fr); gap:22px; align-items:start; }
   .pane{ height:calc(100vh - 104px); overflow-y:auto; overscroll-behavior:contain; padding:2px 6px 28px 2px; scrollbar-width:thin; }
   .pane-r{ padding-left:4px; }
   .pane-r > .empty{ margin-top:12vh; }
@@ -402,12 +402,34 @@ table.yr-table th{ font-size:13px; color:var(--fg); padding:9px 8px; }
   .pane-r .metric-row{ gap:14px; }
   .fab{ right:auto; left:calc(max(0px, (100vw - 1360px) / 2) + 208px + 12px + 440px - 70px); bottom:30px; }
   /* 單欄頁面置中並限制寬度 */
-  #main > :not(.split){ max-width:980px; }
+  #main > :not(.split){ max-width:1180px; }
+  .pane-l{ min-width:0; }
+  /* 首頁：左三格、右持股總覽（不可點） */
+  .home-grid{ display:grid; grid-template-columns:minmax(300px,360px) minmax(0,1fr); gap:28px; align-items:start; }
+  .home-grid .hero-grid{ grid-template-columns:1fr; gap:14px; }
+  .home-r .section-title{ margin-top:6px; }
+  .home-r .sym-item{ pointer-events:none; cursor:default; }
+  .home-r .sym-item .chev{ display:none; }
+  /* 股息總表：左右等寬 */
+  .wide-grid{ display:grid; grid-template-columns:1fr 1fr; gap:28px; align-items:start; }
+  .wide-grid .section-title:first-child{ margin-top:6px; }
+  .wg-r .section-title{ margin-top:6px; }
+  /* 除息日：三欄卡片 */
+  .row-list.cards3{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; align-items:start; }
+  .row-list.cards3 .acc-table{ font-size:12px; }
+  .row-list.cards3 .acc-table th, .row-list.cards3 .acc-table td{ padding-left:4px; padding-right:4px; }
+  #latestEx .lx-l{ left:14px !important; }
+  #latestEx .lx-c{ left:150px !important; }
+  #latestEx .lx-r{ right:auto !important; left:260px !important; }
+  /* 存股三個頁籤：放在左側導覽下方，一欄三列 */
+  .subnav{ display:flex; flex-direction:column; gap:10px; margin-top:16px; }
+  .subnav .subtab{ flex:none; padding:12px 8px; font-size:13px; background:var(--surface-alt); border-radius:12px; }
+  .subnav .subtab.active{ background:var(--surface); box-shadow:var(--shadow); }
   .card svg[viewBox]{ max-width:560px; margin-left:auto; margin-right:auto; }
   .overlay{ align-items:center; }
 }
 @media (min-width:1500px){
-  .split{ grid-template-columns:minmax(400px,460px) minmax(0,1fr); }
+  .split{ grid-template-columns:460px minmax(0,1fr); }
   .fab{ left:calc(max(0px, (100vw - 1360px) / 2) + 208px + 12px + 460px - 70px); }
 }
 </style></head><body>
@@ -984,7 +1006,7 @@ function textBox(btn){
 function alignHooks(){
   try{
     const strip = document.getElementById('latestEx');
-    if(strip){
+    if(strip && !isWide()){
       const tabs = document.querySelectorAll('.subtabs .subtab');
       const a = textBox(tabs[0]), b = textBox(tabs[1]), c = textBox(tabs[2]), sr = strip.getBoundingClientRect();
       if(a && b && c){
@@ -1023,9 +1045,13 @@ function tabbarHtml(){
     {k:'etf', label:'存股', icon:I.etf},
     {k:'market', label:'市值', icon:I.market},
   ];
+  const sub = (isWide() && state.tab==='etf') ? (function(){
+    const t = (k, label)=> '<button class="subtab'+(state.etfSub===k?' active':'')+'" onclick="UI.setEtfSub(\''+k+'\')">'+label+'</button>';
+    return '<div class="subnav">'+t('list','持股列表')+t('dividends','股息總表')+t('exdiv','除息日')+'</div>';
+  })() : '';
   return '<nav class="tabbar"><div class="tabbar-inner">' + tabs.map(t=>
     '<button class="tab-btn'+(state.tab===t.k?' active':'')+'" onclick="UI.go(\''+t.k+'\')">'+t.icon+'<span>'+t.label+'</span></button>'
-  ).join('') + '</div></nav>';
+  ).join('') + '</div>'+sub+'</nav>';
 }
 function fabHtml(){
   if(state.detailCode && !wideSplit()) return '';
@@ -1060,7 +1086,7 @@ function renderHome(){
   const divTotal = allEtfDividendInPeriod();
   const pLabel = periodLabelShort();
 
-  let html = '';
+  let html = '<div class="home-grid"><div class="home-l">';
   html += demoBanner();
   html += periodFilterBar();
   html += '<div class="hero-grid">';
@@ -1076,7 +1102,7 @@ function renderHome(){
     '<div class="label">'+I.coin.replace('width="24"','width="14"').replace('height="24"','height="14"')+' 存股股息</div>'+
     '<div class="value num" style="color:var(--gold);">'+fmtCompact(divTotal)+'</div>'+
     '<div class="sub">'+pLabel+'</div></div>';
-  html += '</div>';
+  html += '</div></div><div class="home-r">';
 
   const holdings = DB.symbols.filter(s=> computeTimeline(s.code).qty > 0);
   html += '<div class="section-title">持股總覽<span class="tag">'+holdings.length+' 檔</span></div>';
@@ -1085,7 +1111,7 @@ function renderHome(){
   } else {
     html += '<div class="sym-list">' + holdings.map(renderSymRow).join('') + '</div>';
   }
-  return html;
+  return html + '</div></div>';
 }
 
 function emptyState(title, desc, icon){
@@ -1126,6 +1152,7 @@ function renderSymbolList(type){
   return html;
 }
 function etfSubtabsHtml(){
+  if(isWide()) return '';
   const t = (k, label)=> '<button class="subtab'+(state.etfSub===k?' active':'')+'" onclick="UI.setEtfSub(\''+k+'\')">'+label+'</button>';
   return '<div class="subtabs">'+t('list','持股列表')+t('dividends','股息總表')+t('exdiv','除息日')+'</div>';
 }
@@ -1174,12 +1201,13 @@ function renderDividendSummary(){
   etfs.forEach(s=>{ recs[s.code] = dividendRecords(s.code); });
   const all = [].concat.apply([], etfs.map(s=>recs[s.code]));
   const periodSum = all.filter(d=>matchesPeriod(d.date)).reduce((s,d)=>s+d.amount,0);
+  html += '<div class="wide-grid"><div class="wg-l">';
   html += '<div class="total-strip"><div class="l">股息總額 · '+periodLabelShort()+'</div><div class="v num" style="color:var(--gold);">'+fmt(periodSum)+'</div></div>';
   html += apiNote(etfs.map(s=>'d:'+s.code));
 
   if(etfs.length===0 || all.length===0){
     html += emptyState('還沒有股息紀錄', '買進存股標的後，系統會依你當時的持股與除息公告，自動算出股息。', I.coin);
-    return html;
+    return html + '</div></div>';
   }
 
   // Year x code matrix (full history, unaffected by the period filter above)
@@ -1199,7 +1227,7 @@ function renderDividendSummary(){
     });
     html += '<td class="num" style="text-align:right;font-weight:700;">'+fmtNum(rowTotal)+'</td></tr>';
   });
-  html += '</tbody></table></div>';
+  html += '</tbody></table></div></div><div class="wg-r">';
 
   html += '<div class="section-title">各標的累積股息<span class="tag">'+periodLabelShort()+' · 點開看明細</span></div><div class="row-list">';
   names.forEach(n=>{
@@ -1232,6 +1260,7 @@ function renderDividendSummary(){
   });
   html += '</div>';
   html += '<div class="hint" style="margin-top:12px;">股息記在除息日當天，金額 = 除息前一天收盤時的持股 × 每股現金股利。你原本手動記錄的最後一筆之前的除息，不會重複計算。實際入帳金額不同的話，點筆形圖示修正。</div>';
+  html += '</div></div>';
   return html;
 }
 
@@ -1258,7 +1287,7 @@ function renderExdivPage(){
       '<div class="lx-c num" style="position:absolute;top:50%;transform:translateY(-50%);font-size:17px;font-weight:700;color:var(--accent-strong);">'+esc(r.code)+'</div>'+
       '<div class="lx-r num" style="position:absolute;top:50%;transform:translateY(-50%);font-size:17px;font-weight:700;color:var(--gold);">'+mdLabel(r.exDate)+'</div></div>').join('')+'</div>';
   }
-  html += '<div class="row-list">';
+  html += '<div class="row-list cards3">';
   etfs.forEach(s=>{
     const evs = divEvents(s.code);
     const have = {}; evs.forEach(e=>{ have[e.exDate] = true; });
