@@ -327,6 +327,7 @@ table.yr-table th{ font-size:13px; color:var(--fg); padding:9px 8px; }
   border-radius:14px; padding:11px 13px; margin:10px 0 4px; font-size:12px; color:var(--fg);
 }
 .demo-banner b{ color:var(--gold); }
+.demo-banner > svg{ width:20px; height:20px; flex:none; }
 .demo-banner button{ flex:none; }
 
 .market-empty-art{ width:120px; height:120px; margin:0 auto 6px; }
@@ -374,6 +375,41 @@ table.yr-table th{ font-size:13px; color:var(--fg); padding:9px 8px; }
 .sw{ display:inline-block; width:10px; height:3px; border-radius:2px; margin-right:4px; vertical-align:middle; }
 .card-title{ font-size:13px; font-weight:700; margin-bottom:10px; display:flex; align-items:center; justify-content:space-between; gap:8px; }
 .card-title small{ font-weight:500; color:var(--faint); font-size:11px; }
+
+/* ===================== 電腦版（≥960px）===================== */
+@media (min-width:960px){
+  #app{ max-width:1360px; padding-bottom:24px; display:grid; grid-template-columns:208px minmax(0,1fr); grid-template-rows:auto 1fr; column-gap:8px; }
+  header.topbar{ grid-column:1 / -1; padding:18px 28px 12px; position:sticky; }
+  .brand svg{ width:34px; height:34px; }
+  .brand-text b{ font-size:19px; }
+  nav.tabbar{ grid-column:1; grid-row:2; position:sticky; top:84px; align-self:start; padding:8px 0 0 20px; display:block; }
+  .tabbar-inner{ flex-direction:column; gap:4px; padding:8px; max-width:none; border-radius:18px; }
+  .tab-btn{ flex-direction:row; justify-content:flex-start; gap:12px; padding:12px 14px; font-size:14.5px; border-radius:12px; }
+  .tab-btn svg{ width:21px; height:21px; }
+  main{ grid-column:2; grid-row:2; padding:4px 28px 24px 12px; min-width:0; }
+  /* 沒有分欄的頁面（首頁、股息總表、除息日）限制寬度、不要拉太開 */
+  main > .section-title:first-child{ margin-top:6px; }
+  /* 左右分欄 */
+  .split{ display:grid; grid-template-columns:minmax(380px,440px) minmax(0,1fr); gap:22px; align-items:start; }
+  .pane{ height:calc(100vh - 104px); overflow-y:auto; overscroll-behavior:contain; padding:2px 6px 28px 2px; scrollbar-width:thin; }
+  .pane-r{ padding-left:4px; }
+  .pane-r > .empty{ margin-top:12vh; }
+  .sym-item.sel{ background:color-mix(in srgb, var(--accent-soft) 70%, var(--surface)); border-color:var(--accent); }
+  .sym-item{ cursor:pointer; }
+  .sym-item:hover{ border-color:color-mix(in srgb, var(--accent) 55%, var(--border)); }
+  /* 右欄明細：指標與卡片排得寬一點 */
+  .pane-r .detail-head{ margin-top:0; }
+  .pane-r .metric-row{ gap:14px; }
+  .fab{ right:auto; left:calc(max(0px, (100vw - 1360px) / 2) + 208px + 12px + 440px - 70px); bottom:30px; }
+  /* 單欄頁面置中並限制寬度 */
+  #main > :not(.split){ max-width:980px; }
+  .card svg[viewBox]{ max-width:560px; margin-left:auto; margin-right:auto; }
+  .overlay{ align-items:center; }
+}
+@media (min-width:1500px){
+  .split{ grid-template-columns:minmax(400px,460px) minmax(0,1fr); }
+  .fab{ left:calc(max(0px, (100vw - 1360px) / 2) + 208px + 12px + 460px - 70px); }
+}
 </style></head><body>
 <div id="app"></div>
 
@@ -691,12 +727,17 @@ function ensureDividends(code, force){
 }
 
 /* which data does the page on screen need? */
+// 電腦版（寬螢幕）：個股/存股列表/市值 左右分欄，左邊列表、右邊明細
+function isWide(){ return window.matchMedia && window.matchMedia('(min-width:960px)').matches; }
+function wideSplit(){
+  return isWide() && (state.tab==='stocks' || state.tab==='market' || (state.tab==='etf' && state.etfSub==='list'));
+}
 function pageNeeds(){
   const need = {prices:[], divs:[]};
   const etfs = DB.symbols.filter(s=>s.type==='etf').map(s=>s.code);
   if(state.detailCode){
     if(state.detailSub==='trend') need.prices.push(state.detailCode);
-    return need;
+    if(!wideSplit()) return need;
   }
   if(state.tab==='market'){
     DB.symbols.forEach(s=>{
@@ -913,10 +954,24 @@ function confirmSheet(message, onYes){
 }
 
 /* ===================== RENDER: SHELL ===================== */
+let RENDERED_DETAIL=null;
 function render(){
   const app = document.getElementById('app');
   app.innerHTML = headerHtml() + '<main id="main"></main>' + tabbarHtml() + fabHtml();
-  document.getElementById('main').innerHTML = state.detailCode ? renderDetail(state.detailCode) : renderTab();
+  const mainEl = document.getElementById('main');
+  const prevR = mainEl.querySelector('.pane-r');
+  if(wideSplit()){
+    const sameDetail = RENDERED_DETAIL===state.detailCode;
+    const oldL = document.querySelector('#main .pane-l'), lTop = oldL ? oldL.scrollTop : 0;
+    mainEl.innerHTML = '<div class="split"><section class="pane pane-l">'+renderTab()+'</section>'+
+      '<section class="pane pane-r">'+(state.detailCode ? renderDetail(state.detailCode) :
+        '<div class="empty">'+I.inbox+'<b>選擇左邊的標的</b><p>點一檔標的，明細會顯示在這裡。</p></div>')+'</section></div>';
+    const nl = mainEl.querySelector('.pane-l'); if(nl) nl.scrollTop = lTop;
+    const nr = mainEl.querySelector('.pane-r'); if(nr && sameDetail && prevR) nr.scrollTop = prevR.scrollTop;
+  } else {
+    mainEl.innerHTML = state.detailCode ? renderDetail(state.detailCode) : renderTab();
+  }
+  RENDERED_DETAIL = state.detailCode;
   if(!state.detailCode && state.tab==='stocks' && state.search){ filterSymList(state.search); }
   alignHooks();
   ensureForPage();
@@ -951,7 +1006,7 @@ function alignHooks(){
 }
 
 function headerHtml(){
-  if(state.detailCode){
+  if(state.detailCode && !wideSplit()){
     return '<header class="topbar"><button class="icon-btn" onclick="UI.closeDetail()">'+I.back+'</button>'+
       '<div class="brand-text" style="align-items:center;"><span style="font-size:11px;color:var(--muted);">明細</span></div>'+
       '<button class="icon-btn" onclick="UI.openSettingsSheet()">'+I.cloud+'</button></header>';
@@ -973,7 +1028,7 @@ function tabbarHtml(){
   ).join('') + '</div></nav>';
 }
 function fabHtml(){
-  if(state.detailCode) return '';
+  if(state.detailCode && !wideSplit()) return '';
   if(state.tab==='stocks') return '<button class="fab" onclick="UI.openAddSymbolSheet(\'stock\')">'+I.plus+'</button>';
   if(state.tab==='etf' && state.etfSub==='list') return '<button class="fab" onclick="UI.openAddSymbolSheet(\'etf\')">'+I.plus+'</button>';
   return '';
@@ -1044,7 +1099,7 @@ function renderSymRow(sym){
   const metricLabel = isEtf ? '投入金額' : '損益';
   const cls = isEtf ? '' : plCls(metric);
   const zero = (sym.type==='stock' && tl.qty===0);
-  return '<div class="sym-item type-'+sym.type+(zero?' zero':'')+'" data-code="'+esc(sym.code)+'" data-name="'+esc(sym.name)+'" onclick="UI.openDetail(\''+sym.code+'\')">'+
+  return '<div class="sym-item type-'+sym.type+(zero?' zero':'')+(state.detailCode===sym.code?' sel':'')+'" data-code="'+esc(sym.code)+'" data-name="'+esc(sym.name)+'" onclick="UI.openDetail(\''+sym.code+'\')">'+
     '<div class="sym-avatar">'+esc(sym.code.slice(0,4))+'</div>'+
     '<div class="sym-main"><div class="name">'+esc(sym.name)+'</div><div class="code">'+esc(sym.code)+' · 持有 '+fmtNum(tl.qty)+' 股</div></div>'+
     '<div class="sym-right"><div class="v num '+cls+'">'+fmt(metric)+'</div><div class="l">'+metricLabel+'</div></div>'+
@@ -1328,7 +1383,7 @@ function renderMarket(){
   rows.forEach(r=>{
     const ret = r.value + r.div - r.cost;
     const pct = r.cost>0 ? ret/r.cost*100 : 0;
-    html += '<div class="sym-item type-'+r.sym.type+'" onclick="UI.openDetail(\''+r.sym.code+'\')">'+
+    html += '<div class="sym-item type-'+r.sym.type+(state.detailCode===r.sym.code?' sel':'')+'" onclick="UI.openDetail(\''+r.sym.code+'\')">'+
       '<div class="sym-avatar">'+esc(r.sym.code.slice(0,4))+'</div>'+
       '<div class="sym-main"><div class="name">'+esc(r.sym.name)+'</div><div class="code">成本 '+fmtNum(r.cost)+'</div><div class="code">市值 '+(r.priced?fmtNum(r.value):'—')+'</div></div>'+
       '<div class="sym-right"><div class="v num '+(r.priced?plCls(ret):'')+'">'+(r.priced ? (pct>=0?'+':'')+fmtNum(pct,1)+'%' : '—')+'</div><div class="l">'+r.note+'</div></div>'+
@@ -1861,7 +1916,7 @@ function confirmDeleteSplit(id){
 }
 
 /* ===================== small setters ===================== */
-function setEtfSub(v){ state.etfSub=v; render(); }
+function setEtfSub(v){ state.etfSub=v; if(v!=="list") state.detailCode=null; render(); }
 function setDetailSub(v){ state.detailSub=v; render(); }
 function setPlGran(v){ state.plGran=v; render(); }
 
@@ -1884,6 +1939,11 @@ window.UI = {
 
 /* ===================== BOOT ===================== */
 function start(){
+  if(window.matchMedia){
+    const mq = window.matchMedia('(min-width:960px)');
+    const onChange = ()=>{ render(); };
+    mq.addEventListener ? mq.addEventListener('change', onChange) : mq.addListener(onChange);
+  }
   load();
   loadCache();
   render();
