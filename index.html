@@ -1490,6 +1490,7 @@ function lineChart(id, o){
   let min = Infinity, max = -Infinity;
   o.series.forEach(s=>s.vals.forEach(v=>{ if(v!=null){ if(v<min) min=v; if(v>max) max=v; } }));
   if(o.band){ o.band.lo.forEach(v=>{ if(v<min) min=v; }); o.band.hi.forEach(v=>{ if(v>max) max=v; }); }
+  (o.hlines||[]).forEach(h=>{ if(h.v<min) min=h.v; if(h.v>max) max=h.v; });
   if(!isFinite(min) || n<2) return '';
   if(max===min){ max += 1; min -= 1; }
   const padv = (max-min)*0.06; min -= padv; max += padv;
@@ -1510,9 +1511,13 @@ function lineChart(id, o){
     let pts = '';
     for(let i=0;i<n;i++) pts += X(i).toFixed(1)+','+Y(o.band.hi[i]).toFixed(1)+' ';
     for(let i=n-1;i>=0;i--) pts += X(i).toFixed(1)+','+Y(o.band.lo[i]).toFixed(1)+' ';
-    band = '<polygon points="'+pts+'" style="fill:var(--accent);opacity:.14"/>';
+    band = '<polygon points="'+pts+'" style="fill:'+(o.bandColor||'var(--accent)')+';opacity:'+(o.bandOpacity||.14)+'"/>';
   }
   let lines = '';
+  (o.hlines||[]).forEach(h=>{
+    const y = Y(h.v).toFixed(1);
+    lines += '<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+y+'" y2="'+y+'" style="stroke:'+h.color+';stroke-width:'+(h.w||1)+';'+(h.dash?'stroke-dasharray:'+h.dash+';':'')+'"/>';
+  });
   o.series.forEach(s=>{
     let d = '', pen = false;
     s.vals.forEach((v,i)=>{ if(v==null){ pen=false; return; } d += (pen?'L':'M')+X(i).toFixed(1)+' '+Y(v).toFixed(1); pen = true; });
@@ -1644,21 +1649,25 @@ function addOnCard(rows, closes){
     '<div class="t2">'+zone+'（區間 '+FLOOR_HI+'% ～ '+FLOOR_LO+'%）<br>月線 '+fmtNum(ma,2)+' · 盤中最低 '+fmtNum(last[3],2)+' → <b class="num">'+f2(biasLow)+'</b> · 收盤 '+fmtNum(last[4],2)+' → <b class="num">'+f2(biasClose)+'</b></div></div></div>';
   html += '<div class="acc-row" style="padding:8px 0;"><div class="mid"><div class="t1">② 成交量 ≥ 20 日均量 '+VOL_MULT+' 倍 '+ok(c2)+'</div>'+
     '<div class="t2">當日 '+fmtNum(last[5]/1000,0)+' 張 · 前 20 日均量 '+fmtNum(avgVol/1000,0)+' 張 → <b class="num">'+fmtNum(ratio,2)+' 倍</b>（需 '+fmtNum(avgVol*VOL_MULT/1000,0)+' 張以上）</div></div></div>';
-  // 近 60 日乖離率圖
-  const from = Math.max(19, n-60), pts = [];
-  for(let i=from;i<n;i++) pts.push((closes[i]-ma20[i])/ma20[i]*100);
-  const lo = Math.min(-7, Math.min.apply(null,pts)-0.5), hi = Math.max(2, Math.max.apply(null,pts)+0.5);
-  const W=320, H=120, L=34, R=8, T=8, B=16;
-  const X = i=> L+(W-L-R)*i/Math.max(1,pts.length-1), Y = v=> T+(H-T-B)*(hi-v)/(hi-lo);
-  html += '<div style="font-size:12px;color:var(--muted);margin:10px 0 2px;">近 60 日月線乖離率（以收盤算）</div>'+
-    '<svg viewBox="0 0 '+W+' '+H+'" width="100%" style="display:block;">'+
-    '<rect x="'+L+'" y="'+Y(FLOOR_HI)+'" width="'+(W-L-R)+'" height="'+(Y(FLOOR_LO)-Y(FLOOR_HI))+'" fill="var(--gold)" opacity=".28"/>'+
-    '<line x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(0)+'" y2="'+Y(0)+'" stroke="var(--faint)" stroke-dasharray="3 3"/>'+
-    '<text x="'+(L-4)+'" y="'+(Y(0)+4)+'" font-size="10" fill="var(--muted)" text-anchor="end">0%</text>'+
-    '<text x="'+(L-4)+'" y="'+(Y(FLOOR_HI)+3)+'" font-size="10" fill="var(--gold)" text-anchor="end">-4.9</text>'+
-    '<text x="'+(L-4)+'" y="'+(Y(FLOOR_LO)+9)+'" font-size="10" fill="var(--gold)" text-anchor="end">-5.4</text>'+
-    '<polyline fill="none" stroke="var(--accent-strong)" stroke-width="1.8" stroke-linejoin="round" points="'+pts.map((v,i)=>X(i).toFixed(1)+','+Y(v).toFixed(1)).join(' ')+'"/>'+
-    '<circle cx="'+X(pts.length-1)+'" cy="'+Y(pts[pts.length-1])+'" r="3.5" fill="var(--accent-strong)"/></svg>';
+  // 近 90 日乖離率圖（可點選看股價）
+  const from = Math.max(19, n-90), idx = [];
+  for(let i=from;i<n;i++) idx.push(i);
+  const bias = i=> (closes[i]-ma20[i])/ma20[i]*100;
+  const bs = idx.map(bias);
+  html += '<div style="font-size:12px;color:var(--muted);margin:12px 0 0;">近 90 日月線乖離率（以收盤算，點圖看當天股價）</div>'+
+    '<div class="legend"><span><i class="sw" style="background:var(--accent-strong)"></i>乖離率</span><span><i class="sw" style="background:var(--gold)"></i>地板線區間 '+FLOOR_HI+'% ～ '+FLOOR_LO+'%</span></div>'+
+    lineChart('c-bias-'+rows[0][0]+rows[n-1][0], {
+      dates: idx.map(i=>rows[i][0]), h:230,
+      xfmt:d=>d.slice(2,7).replace('-','/'),
+      series:[{vals:bs, color:'var(--accent-strong)', w:1.8}],
+      band:{lo:bs.map(()=>FLOOR_LO), hi:bs.map(()=>FLOOR_HI)}, bandColor:'var(--gold)', bandOpacity:.35,
+      hlines:[{v:0, color:'var(--faint)', dash:'3 3'},{v:FLOOR_HI, color:'var(--gold)', w:1.2},{v:FLOOR_LO, color:'var(--gold)', w:1.2}],
+      read:k=>{
+        const gi = idx[k], b = bs[k];
+        return '<b class="num" style="color:var(--fg);">'+fmtDate(rows[gi][0])+'</b>　收盤 <b class="num" style="color:var(--fg);">'+fmtNum(rows[gi][4],2)+'</b>　月線 <span class="num">'+fmtNum(ma20[gi],2)+'</span><br>'+
+          '乖離 <b class="num" style="color:'+(b<=FLOOR_HI?'var(--gold)':'var(--fg)')+';">'+(b>0?'+':'')+fmtNum(b,2)+'%</b>'+(b<=FLOOR_LO?'　<span style="color:var(--gold);font-weight:600;">跌穿地板線</span>':(b<=FLOOR_HI?'　<span style="color:var(--gold);font-weight:600;">地板線區間</span>':''));
+      }
+    });
   html += '</div>';
   return html;
 }
