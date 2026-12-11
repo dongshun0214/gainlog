@@ -1498,10 +1498,11 @@ function lineChart(id, o){
   const Y = v=> pt + (1-(v-min)/(max-min))*(H-pt-pb);
   const dec = max<100 ? 2 : (max<1000 ? 1 : 0);
   let g = '';
-  for(let k=0;k<4;k++){
-    const v = min + (max-min)*k/3, y = Y(v).toFixed(1);
+  const ticks = o.yticks ? o.yticks.filter(v=>v>=min && v<=max) : [0,1,2,3].map(k=>min + (max-min)*k/3);
+  for(let k=0;k<ticks.length;k++){
+    const v = ticks[k], y = Y(v).toFixed(1);
     g += '<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+y+'" y2="'+y+'" style="stroke:var(--border);stroke-width:1"/>'+
-         '<text x="'+(pl-5)+'" y="'+(Number(y)+3)+'" text-anchor="end">'+fmtNum(v,dec)+'</text>';
+         '<text x="'+(pl-5)+'" y="'+(Number(y)+3)+'" text-anchor="end">'+fmtNum(v,o.yticks?0:dec)+(o.yticks?'%':'')+'</text>';
   }
   const xl = o.xfmt || (d=>d.slice(5).replace('-','/'));
   g += '<text x="'+pl+'" y="'+(H-5)+'" text-anchor="start">'+xl(o.dates[0])+'</text>'+
@@ -1650,17 +1651,18 @@ function addOnCard(rows, closes){
   html += '<div class="acc-row" style="padding:8px 0;"><div class="mid"><div class="t1">② 成交量 ≥ 20 日均量 '+VOL_MULT+' 倍 '+ok(c2)+'</div>'+
     '<div class="t2">當日 '+fmtNum(last[5]/1000,0)+' 張 · 前 20 日均量 '+fmtNum(avgVol/1000,0)+' 張 → <b class="num">'+fmtNum(ratio,2)+' 倍</b>（需 '+fmtNum(avgVol*VOL_MULT/1000,0)+' 張以上）</div></div></div>';
   // 近 90 日乖離率圖（可點選看股價）
-  const from = Math.max(19, n-90), idx = [];
+  const from = Math.max(19, n-60), idx = [];
   for(let i=from;i<n;i++) idx.push(i);
   const bias = i=> (closes[i]-ma20[i])/ma20[i]*100;
   const bs = idx.map(bias);
-  html += '<div style="font-size:12px;color:var(--muted);margin:12px 0 0;">近 90 日月線乖離率（以收盤算，點圖看當天股價）</div>'+
+  html += '<div style="font-size:12px;color:var(--muted);margin:12px 0 0;">近 60 日月線乖離率（以收盤算，點圖看當天股價）</div>'+
     '<div class="legend"><span><i class="sw" style="background:var(--accent-strong)"></i>乖離率</span><span><i class="sw" style="background:var(--gold)"></i>地板線區間 '+FLOOR_HI+'% ～ '+FLOOR_LO+'%</span></div>'+
     lineChart('c-bias-'+rows[0][0]+rows[n-1][0], {
       dates: idx.map(i=>rows[i][0]), h:230,
       xfmt:d=>d.slice(2,7).replace('-','/'),
       series:[{vals:bs, color:'var(--accent-strong)', w:1.8}],
       band:{lo:bs.map(()=>FLOOR_LO), hi:bs.map(()=>FLOOR_HI)}, bandColor:'var(--gold)', bandOpacity:.35,
+      yticks:(function(){ const a=[]; for(let v=Math.ceil((Math.min.apply(null,bs)-1)/2)*2; v<=Math.max.apply(null,bs)+1; v+=2) a.push(v); return a; })(),
       hlines:[{v:0, color:'var(--faint)', dash:'3 3'},{v:FLOOR_HI, color:'var(--gold)', w:1.2},{v:FLOOR_LO, color:'var(--gold)', w:1.2}],
       read:k=>{
         const gi = idx[k], b = bs[k];
