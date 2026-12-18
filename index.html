@@ -1619,14 +1619,14 @@ function renderTrendSection(sym){
 
   // 3. MA 均線
   const closes = rows.map(r=>r[4]);
-  const K = {'6m':126, '1y':252, '3y':756}[state.trendRange] || 252;
+  const K = {'1m':21, '3m':63, '6m':126, '1y':252, '3y':756}[state.trendRange] || 252;
   const from = Math.max(0, n-K);
   const maSeries = MA_DEFS.map(d=>({n:d.n, color:d.color, w:1.4, all:calcMA(closes, d.n)}));
   const drows = rows.slice(from);
   const tab = (k,l)=> '<button class="'+(state.trendRange===k?'active':'')+'" onclick="UI.setTrendRange(\''+k+'\')">'+l+'</button>';
   const short = maSeries.filter(m=>n<m.n).map(m=>'MA'+m.n).join('、');
   html += '<div class="card">'+
-    '<div class="card-title">MA 均線<div class="seg">'+tab('6m','6個月')+tab('1y','1年')+tab('3y','3年')+'</div></div>'+
+    '<div class="card-title">MA 均線<div class="seg">'+tab('1m','1個月')+tab('3m','3個月')+tab('6m','6個月')+tab('1y','1年')+tab('3y','3年')+'</div></div>'+
     '<div class="legend"><span><i class="sw" style="background:var(--gain)"></i>漲</span><span><i class="sw" style="background:var(--decline)"></i>跌</span>'+
       maSeries.map(m=>'<span><i class="sw" style="background:'+m.color+'"></i>MA'+m.n+'</span>').join('')+'</div>'+
     lineChart('c-ma-'+code, {
