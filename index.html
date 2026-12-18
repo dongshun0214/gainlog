@@ -1670,7 +1670,7 @@ function addOnCard(rows, closes){
   html += '<div class="acc-row" style="padding:8px 0;"><div class="mid"><div class="t1">① 月線負乖離 '+ok(c1)+'</div>'+
     '<div class="t2">'+zone+'（區間 '+FLOOR_HI+'% ～ '+FLOOR_LO+'%）<br>月線 '+fmtNum(ma,2)+' · 盤中最低 '+fmtNum(last[3],2)+' → <b class="num">'+f2(biasLow)+'</b> · 收盤 '+fmtNum(last[4],2)+' → <b class="num">'+f2(biasClose)+'</b></div></div></div>';
   html += '<div class="acc-row" style="padding:8px 0;"><div class="mid"><div class="t1">② 成交量 ≥ 20 日均量 '+VOL_MULT+' 倍 '+ok(c2)+'</div>'+
-    '<div class="t2">當日 '+fmtNum(last[5]/1000,0)+' 張 · 前 20 日均量 '+fmtNum(avgVol/1000,0)+' 張 → <b class="num">'+fmtNum(ratio,2)+' 倍</b>（需 '+fmtNum(avgVol*VOL_MULT/1000,0)+' 張以上）</div></div></div>';
+    '<div class="t2">當日 '+fmtNum(last[5]/1000,0)+' 張（需 '+fmtNum(avgVol*VOL_MULT/1000,0)+' 張以上）<br>前 20 日均量 '+fmtNum(avgVol/1000,0)+' 張 → <b class="num">'+fmtNum(ratio,2)+' 倍</b></div></div></div>';
   // 乖離率圖（可切換 30/60/90 日；點圖看當天股價、乖離、量能）
   const BR = state.biasRange || 30;
   const from = Math.max(19, n-BR), idx = [];
