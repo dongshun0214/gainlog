@@ -1543,6 +1543,11 @@ function lineChart(id, o){
     s.vals.forEach((v,i)=>{ if(v==null){ pen=false; return; } d += (pen?'L':'M')+X(i).toFixed(1)+' '+Y(v).toFixed(1); pen = true; });
     if(d) lines += '<path d="'+d+'" style="fill:none;stroke:'+s.color+';stroke-width:'+(s.w||1.6)+';stroke-linejoin:round;stroke-linecap:round"/>';
   });
+  (o.marks||[]).forEach(m=>{
+    const cx = X(m.i), cy = Y(m.v); let pts = '';
+    for(let k=0;k<10;k++){ const r = k%2===0 ? 7.5 : 3.1, a = -Math.PI/2 + k*Math.PI/5; pts += (cx+r*Math.cos(a)).toFixed(1)+','+(cy+r*Math.sin(a)).toFixed(1)+' '; }
+    lines += '<polygon points="'+pts+'" style="fill:var(--gold);stroke:var(--surface);stroke-width:1;stroke-linejoin:round"/>';
+  });
   CHARTS[id] = {n, pl, pr, W, X, read:o.read};
   return '<svg class="chart" viewBox="0 0 '+W+' '+H+'" onpointermove="UI.chartPick(\''+id+'\',event)" onpointerdown="UI.chartPick(\''+id+'\',event)">'+
     g+band+lines+
@@ -1678,24 +1683,27 @@ function addOnCard(rows, closes){
   const bias = i=> (closes[i]-ma20[i])/ma20[i]*100;
   const bs = idx.map(bias);
   const avgVolAt = i=>{ if(i<20) return 0; let t=0; for(let j=i-20;j<i;j++) t+=rows[j][5]; return t/20; };
+  // 兩個條件同日達成（和上方判斷一致：盤中最低算乖離、量 ≥ 前 20 日均量 2 倍）
+  const hit = i=>{ const av = avgVolAt(i); return av>0 && ((rows[i][3]-ma20[i])/ma20[i]*100) <= FLOOR_HI && rows[i][5] >= av*VOL_MULT; };
+  const marks = []; idx.forEach((gi,k)=>{ if(hit(gi)) marks.push({i:k, v:bs[k]}); });
   const xt = [];
   if(BR<=30){ [0,10,20].forEach(k=>{ if(k<idx.length) xt.push({i:k, label:rows[idx[k]][0].slice(5).replace('-','/')}); }); xt.push({i:idx.length-1, label:rows[idx[idx.length-1]][0].slice(5).replace('-','/')}); }
   else { for(let k=1;k<idx.length;k++){ if(rows[idx[k]][0].slice(0,7)!==rows[idx[k-1]][0].slice(0,7)) xt.push({i:k, label:rows[idx[k]][0].slice(2,7).replace('-','/')}); } }
   const brTab = (v)=> '<button class="'+(BR===v?'active':'')+'" onclick="UI.setBiasRange('+v+')">'+v+'日</button>';
   const yt = []; for(let v=Math.ceil((Math.min.apply(null,bs)-1)/4)*4; v<=Math.max.apply(null,bs)+1; v+=4) yt.push(v);
   html += '<div class="card-title" style="margin:14px 0 0;">月線乖離率<div class="seg">'+brTab(30)+brTab(60)+brTab(90)+'</div></div>'+
-    '<div class="legend"><span><i class="sw" style="background:var(--accent-strong)"></i>乖離率（點圖看當天）</span><span><i class="sw" style="background:var(--gold)"></i>地板線區間 '+FLOOR_HI+'% ～ '+FLOOR_LO+'%</span></div>'+
+    '<div class="legend"><span><i class="sw" style="background:var(--accent-strong)"></i>乖離率（點圖看當天）</span><span><i class="sw" style="background:var(--gold)"></i>地板線區間 '+FLOOR_HI+'% ～ '+FLOOR_LO+'%</span><span style="color:var(--gold);font-weight:700;">★ 兩條件達成</span></div>'+
     lineChart('c-bias-'+BR+'-'+rows[0][0]+rows[n-1][0], {
       dates: idx.map(i=>rows[i][0]), h:230, pl:27, pr:6,
       xticks: xt, yticks: yt,
-      series:[{vals:bs, color:'var(--accent-strong)', w:1.8}],
+      marks, series:[{vals:bs, color:'var(--accent-strong)', w:1.8}],
       band:{lo:bs.map(()=>FLOOR_LO), hi:bs.map(()=>FLOOR_HI)}, bandColor:'var(--gold)', bandOpacity:.35,
       hlines:[{v:0, color:'var(--faint)', dash:'3 3'},{v:FLOOR_HI, color:'var(--gold)', w:1.2},{v:FLOOR_LO, color:'var(--gold)', w:1.2}],
       read:k=>{
         const gi = idx[k], b = bs[k], r = rows[gi], av = avgVolAt(gi), ratio = av>0 ? r[5]/av : 0;
         const zoneTxt = b<=FLOOR_LO ? '已跌穿地板線' : (b<=FLOOR_HI ? '在地板線區間內' : '未跌入地板線');
         const gold = b<=FLOOR_HI;
-        return '<b class="num" style="color:var(--fg);">'+fmtDate(r[0])+'</b>　收盤 <b class="num" style="color:var(--fg);">'+fmtNum(r[4],2)+'</b>　月線 <span class="num">'+fmtNum(ma20[gi],2)+'</span><br>'+
+        return '<b class="num" style="color:var(--fg);">'+fmtDate(r[0])+'</b>'+(hit(gi)?' <span style="color:var(--gold);font-weight:700;">★ 兩條件達成</span>':'')+'　收盤 <b class="num" style="color:var(--fg);">'+fmtNum(r[4],2)+'</b>　月線 <span class="num">'+fmtNum(ma20[gi],2)+'</span><br>'+
           '乖離 <b class="num" style="color:'+(gold?'var(--gold)':'var(--fg)')+';">'+(b>0?'+':'')+fmtNum(b,2)+'%</b>　<span style="color:'+(gold?'var(--gold)':'var(--muted)')+';font-weight:600;">'+zoneTxt+'</span><br>'+
           '成交量 <b class="num" style="color:var(--fg);">'+fmtNum(r[5]/1000,0)+'</b> 張　'+(av>0 ? '<span class="num">'+fmtNum(ratio,2)+'</span> 倍均量　<span style="color:'+(ratio>=VOL_MULT?'var(--gold)':'var(--muted)')+';font-weight:600;">'+(ratio>=VOL_MULT?'已大於均量 2 倍':'未達均量 2 倍')+'</span>' : '<span style="color:var(--muted);">（資料不足，無法算均量）</span>');
       }
