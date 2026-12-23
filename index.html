@@ -1692,7 +1692,7 @@ function addOnCard(rows, closes){
   const brTab = (v)=> '<button class="'+(BR===v?'active':'')+'" onclick="UI.setBiasRange('+v+')">'+v+'日</button>';
   const yt = []; for(let v=Math.ceil((Math.min.apply(null,bs)-1)/4)*4; v<=Math.max.apply(null,bs)+1; v+=4) yt.push(v);
   html += '<div class="card-title" style="margin:14px 0 0;">月線乖離率<div class="seg">'+brTab(30)+brTab(60)+brTab(90)+'</div></div>'+
-    '<div class="legend"><span><i class="sw" style="background:var(--accent-strong)"></i>乖離率（點圖看當天）</span><span><i class="sw" style="background:var(--gold)"></i>地板線區間 '+FLOOR_HI+'% ～ '+FLOOR_LO+'%</span><span style="color:var(--gold);font-weight:700;">★ 兩條件達成</span></div>'+
+    '<div class="legend" style="flex-wrap:nowrap;white-space:nowrap;gap:12px;"><span><i class="sw" style="background:var(--accent-strong)"></i>乖離率</span><span><i class="sw" style="background:var(--gold)"></i>地板線區間</span><span style="color:var(--gold);font-weight:700;">★ 兩條件達成</span></div>'+
     lineChart('c-bias-'+BR+'-'+rows[0][0]+rows[n-1][0], {
       dates: idx.map(i=>rows[i][0]), h:230, pl:27, pr:6,
       xticks: xt, yticks: yt,
